@@ -523,6 +523,7 @@ sub json_validator {
     $formats->{ markdown } = sub { undef };
     $formats->{ tel } = sub { undef };
     $formats->{ textarea } = sub { undef };
+    $formats->{ binary } = sub { undef };
     return $v;
 }
 
