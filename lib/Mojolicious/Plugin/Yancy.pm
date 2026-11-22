@@ -1,6 +1,10 @@
 package Mojolicious::Plugin::Yancy;
 our $VERSION = '1.089';
-# ABSTRACT: Embed a simple admin CMS into your Mojolicious application
+# ABSTRACT: The Best Web Framework Deserves the Best CMS
+
+# "Mr. Fry: Son, your name is Yancy, just like me and my grandfather and
+# so on. All the way back to minuteman Yancy Fry, who blasted commies in
+# the American Revolution."
 
 =head1 SYNOPSIS
 
@@ -14,6 +18,8 @@ This plugin allows you to add a simple content management system (CMS)
 to administrate content on your L<Mojolicious> site. This includes
 a JavaScript web application to edit the content and a REST API to help
 quickly build your own application.
+
+Get started with L<the Yancy documentation|Yancy::Guides>!
 
 =head1 CONFIGURATION
 
