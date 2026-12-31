@@ -94,7 +94,8 @@ subtest 'ids outside of root are rejected' => sub {
   $outside->spew('SECRET');
 
   for my $id ( "..%2F$outside_name", "foo%2F..%2F..%2F$outside_name", '.' ) {
-    $t->get_ok("/storage/$id")->status_is(400, "get $id");
+    # GET returns 404 for missing/invalid IDs; PUT/DELETE return 400.
+    $t->get_ok("/storage/$id")->status_is(404, "get $id");
     $t->put_ok("/storage/$id", 'PWNED')->status_is(400, "put $id");
     $t->delete_ok("/storage/$id")->status_is(400, "delete $id");
   }
