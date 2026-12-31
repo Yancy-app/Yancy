@@ -3,9 +3,9 @@
   import DatabaseEditor from "./database-editor.svelte";
   import { onMount, tick } from "svelte";
   import type { YancySchema, YancyListQuery } from "./types";
-  import { Accordion } from "@skeletonlabs/skeleton-svelte";
+  import { Navigation } from "@skeletonlabs/skeleton-svelte";
   import "./app.css";
-  import { PlusIcon } from "@lucide/svelte";
+  import { PlusIcon, FileIcon, TableIcon } from "@lucide/svelte";
   import EditPageDialog from "./edit-page-dialog.svelte";
   import type { Page } from "./types.d.ts";
 
@@ -44,9 +44,10 @@
   const initialTab: tabName = "website";
   let currentTab: tabName = $state(locationTab || initialTab);
   let currentHref: string = $state("/");
-  let tabState: { [k in tabName]?: [string[], YancyListQuery] } = {};
-  let accordionValue = $derived([currentTab]);
   let currentSchema = $state(locationTab === "database" ? locationRest[0] : "");
+  let currentWebsitePath: string = $state(
+    locationTab === "website" ? "/" + locationRest.join("/") : "/",
+  );
   let contentEditor: ContentEditor | undefined = $state();
   let currentQuery: YancyListQuery = $state(locationQuery);
 
@@ -92,16 +93,16 @@
       currentSchema = rest[0];
       currentQuery = query;
     } else if (tab === "website") {
-      console.log("contentEditor", "/" + rest.join("/"));
+      currentWebsitePath = "/" + rest.join("/");
+      console.log("contentEditor", currentWebsitePath);
 
       // If there are any placeholders in the URL, fill them
       // in from the Page's schema.
 
       // Need to wait for the contentEditor iframe to be rendered, then
       // we can navigate it.
-      tick().then(() => contentEditor?.navigate("/" + rest.join("/")));
+      tick().then(() => contentEditor?.navigate(currentWebsitePath));
     }
-    tabState[tab] = [rest, query];
   }
 
   function tabHref(
@@ -185,19 +186,11 @@
     );
     const tab = "website";
     const [rest, query] = splitPath(newLocation);
+    currentWebsitePath = "/" + rest.join("/");
     const stateHref = tabHref(tab, rest, query);
     if (!window.location.toString().endsWith(stateHref)) {
       history.replaceState({ tab, rest, query }, "", stateHref);
     }
-  }
-
-  function tabChanged(details: { value: string[] }) {
-    if (details.value[0] !== "website" && details.value[0] !== "database") {
-      return;
-    }
-    currentTab = details.value[0];
-    const [rest, query] = tabState[currentTab] || [[""], {}];
-    navigateTab(currentTab, rest, query);
   }
 
   let showPageDialog = $state(false);
@@ -229,47 +222,53 @@
 
 <div class="yancy-editor">
   <aside>
-    <Accordion value={accordionValue} onValueChange={tabChanged}>
-      <Accordion.Item value="website">
-        <Accordion.ItemTrigger>Website</Accordion.ItemTrigger>
-        <Accordion.ItemIndicator />
-        <Accordion.ItemContent>
-          <ul>
-            {#each pages as page}
-              <li>
-                <a href={base + "/website" + page.pattern} class="anchor">
-                  <span>{page.name}</span> <small>{page.pattern}</small></a
-                >
-              </li>
-            {/each}
-            <li>
-              <button
-                type="button"
-                class="btn preset-tonal-brand"
-                onclick={showNewPageDialog}
+    <Navigation layout="sidebar" class="h-full">
+      <Navigation.Content>
+        <Navigation.Group>
+          <Navigation.Label>Website</Navigation.Label>
+          <Navigation.Menu>
+            {#each pages as page (page.page_id)}
+              {@const active =
+                currentTab === "website" && currentWebsitePath === page.pattern}
+              <Navigation.TriggerAnchor
+                href={base + "/website" + page.pattern}
+                class={active ? "preset-filled-primary-500" : ""}
               >
-                <PlusIcon /> New Page
-              </button>
-            </li>
-          </ul>
-        </Accordion.ItemContent>
-      </Accordion.Item>
-      <Accordion.Item value="database">
-        <Accordion.ItemTrigger>Database</Accordion.ItemTrigger>
-        <Accordion.ItemIndicator />
-        <Accordion.ItemContent>
-          <ul>
-            {#each databaseSchema as [schemaName, schema]}
-              <li>
-                <a href={base + "/database/" + schemaName} class="anchor"
-                  ><span>{schema.title || schemaName}</span></a
-                >
-              </li>
+                <FileIcon class="size-4" />
+                <span>{page.name}</span>
+                <Navigation.TriggerText>{page.pattern}</Navigation.TriggerText>
+              </Navigation.TriggerAnchor>
             {/each}
-          </ul>
-        </Accordion.ItemContent>
-      </Accordion.Item>
-    </Accordion>
+          </Navigation.Menu>
+          <button
+            type="button"
+            class="btn preset-tonal-brand"
+            onclick={showNewPageDialog}
+          >
+            <PlusIcon /> New Page
+          </button>
+        </Navigation.Group>
+
+        <Navigation.Group>
+          <Navigation.Label>Database</Navigation.Label>
+          <Navigation.Menu>
+            {#each databaseSchema as [schemaName, schema] (schemaName)}
+              {@const active =
+                currentTab === "database" && currentSchema === schemaName}
+              <Navigation.TriggerAnchor
+                href={base + "/database/" + schemaName}
+                class={active ? "preset-filled-primary-500" : ""}
+              >
+                <TableIcon class="size-4" />
+                <Navigation.TriggerText
+                  >{schema.title || schemaName}</Navigation.TriggerText
+                >
+              </Navigation.TriggerAnchor>
+            {/each}
+          </Navigation.Menu>
+        </Navigation.Group>
+      </Navigation.Content>
+    </Navigation>
   </aside>
   <main>
     <div class="main-container">
@@ -317,11 +316,12 @@
     overflow: hidden;
   }
   .yancy-editor > aside {
-    flex: 0 1 20%;
-    overflow-y: scroll;
+    flex: 0 0 auto;
+    height: 100%;
+    overflow: hidden;
   }
   .yancy-editor > main {
-    flex: 0 1 100%;
+    flex: 1 1 0%;
     overflow: hidden;
   }
   .main-container {
