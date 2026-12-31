@@ -13,15 +13,19 @@ export default class DatabaseEditor {
   constructor(page: Page) {
     this.page = page;
 
-    this.databaseTabLabel = page.getByRole("button", { name: "Database" });
-    this.databaseTabPanel = page.getByRole("region", { name: "Database" });
+    this.databaseTabLabel = page
+      .locator('[data-part="group"]')
+      .filter({ hasText: "Database" })
+      .locator('[data-part="label"]');
+    this.databaseTabPanel = page
+      .locator('[data-part="group"]')
+      .filter({ hasText: "Database" });
     this.editor = page.getByRole("region", { name: "Database Editor" });
     this.itemEditForm = page.getByRole("form", { name: "Edit Item" });
     this.addButton = this.editor.getByRole("button", { name: "Add" });
   }
 
   async openTable(table: string): Promise<void> {
-    await this.databaseTabLabel.click();
     await this.databaseTabPanel.getByRole("link", { name: table }).click();
   }
 

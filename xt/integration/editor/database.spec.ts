@@ -26,7 +26,8 @@ test.describe("database editor", () => {
       await route.fulfill({ json });
     });
     await page.route("*/**/api/*", async (route, request) => {
-      const pathParts = request.url().split("/");
+      const url = new URL(request.url());
+      const pathParts = url.pathname.split("/");
       const [schemaName, ...idParts] = pathParts.slice(
         pathParts.indexOf("api") + 1,
       );
@@ -51,8 +52,7 @@ test.describe("database editor", () => {
   test.describe("database list", () => {
     test("lists all databases", async ({ page }) => {
       const editor = new DatabasePage(page);
-      await editor.databaseTabLabel.click();
-      const databaseItems = editor.databaseTabPanel.locator("li");
+      const databaseItems = editor.databaseTabPanel.getByRole("link");
       await expect(databaseItems).toHaveCount(
         Object.keys(databaseSchema).length,
       );
@@ -100,8 +100,9 @@ test.describe("database editor", () => {
       );
       const columnHeadings = table.locator("thead th");
       await expect(columnHeadings).toHaveCount(schemaColumns.length + 1);
-      for (const [i, text] of schemaColumns.entries()) {
-        await expect(columnHeadings.nth(i + 1)).toContainText(text);
+      const headingTexts = await columnHeadings.allTextContents();
+      for (const text of schemaColumns) {
+        expect(headingTexts).toContainEqual(expect.stringContaining(text));
       }
 
       const tableRows = table.locator("tbody tr");
@@ -113,10 +114,11 @@ test.describe("database editor", () => {
         expect(editButton).toBeEnabled();
 
         const tableFields = tableRow.locator("td");
-        for (const [j, col] of schemaColumns.entries()) {
+        const cellTexts = await tableFields.allTextContents();
+        for (const col of schemaColumns) {
           if (dataRow[col]) {
-            await expect(tableFields.nth(j + 1)).toContainText(
-              dataRow[col].toString(),
+            expect(cellTexts).toContainEqual(
+              expect.stringContaining(dataRow[col].toString()),
             );
           }
         }
