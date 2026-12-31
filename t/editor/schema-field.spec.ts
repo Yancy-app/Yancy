@@ -398,7 +398,7 @@ describe("SchemaField", () => {
           schema: testCase.schema,
           value: newValue,
           storage: "./storage",
-          onchange: (v) => (gotValue = v),
+          onchange: (v: any) => (gotValue = v),
         });
         await testCase.check(testCase);
         if (testCase.update) {
@@ -431,7 +431,7 @@ describe("SchemaField", () => {
           schema,
           value: newValue,
           storage: "./storage",
-          onchange: (v) => (gotValue = v),
+          onchange: (v: any) => (gotValue = v),
         });
         await testCase.check(testCase);
         if (testCase.update) {

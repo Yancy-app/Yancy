@@ -1,0 +1,13 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+steps {
+  ["trailing-whitespace"] = Builtins.trailing_whitespace
+  ["newlines"] = Builtins.newlines
+
+  ["check"] {
+    glob = List("*")
+    check = "mise run check"
+    batch = false
+  }
+}

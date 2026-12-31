@@ -1,10 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, test, describe, afterAll, afterEach, beforeAll } from "vitest";
-import userEvent from "@testing-library/user-event";
-import type { YancySchema } from "../../lib/Yancy/Editor/src/types.d.ts";
 
 import StorageEditor from "../../lib/Yancy/Editor/src/storage-editor.svelte";
-import type { UserEvent } from "@testing-library/user-event/dist/cjs/setup/setup.js";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -20,7 +17,7 @@ const handlers = [
   }),
 
   // List files in storage
-  http.get("/api/storage", async ({ request }) => {
+  http.get("/api/storage", async () => {
     return HttpResponse.json({
       items: ["one", "two", "three"],
       total: 3,
@@ -28,9 +25,9 @@ const handlers = [
   }),
 
   // Get file from storage
-  http.get<{ id: string }>("/api/storage/:id", async ({ params, request }) => {
+  http.get<{ id: string }>("/api/storage/:id", async ({ params }) => {
     const fileId = params.id;
-    return HttpResponse.arrayBuffer(TypedArray.from(fileId), {
+    return HttpResponse.arrayBuffer(new TextEncoder().encode(fileId).buffer, {
       headers: {
         "content-type": "text/plain",
       },

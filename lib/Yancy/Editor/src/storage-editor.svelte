@@ -8,7 +8,7 @@
     src: string;
   } = $props();
 
-  let files = $state([]);
+  let files: string[] = $state([]);
   const collection = $derived(
     useListCollection({
       items: files,

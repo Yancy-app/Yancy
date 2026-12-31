@@ -30,7 +30,8 @@
     const columns: Column[] = [];
     // XXX: This is duplicated, so create a wrapper object instead
     if (schema?.properties) {
-      for (const [field, fieldSchema] of Object.entries(schema.properties)) {
+      for (const [field, rawFieldSchema] of Object.entries(schema.properties)) {
+        const fieldSchema = rawFieldSchema as YancySchema;
         if (!fieldSchema || typeof fieldSchema !== "object") {
           continue;
         }

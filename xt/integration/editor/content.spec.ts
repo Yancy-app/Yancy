@@ -1,7 +1,7 @@
 // XXX: This should be an e2e test and should NOT be mocking API requests...
 
 import { test, expect } from "@playwright/test";
-import EditorPage from "../pages/EditorPage";
+import EditorPage from "../pages/ContentEditor";
 
 test.describe("inline content editor", () => {
   test.describe("editor initial page", () => {
@@ -11,8 +11,8 @@ test.describe("inline content editor", () => {
 
     test("initial page shows content panel", async ({ page }) => {
       const editor = new EditorPage(page);
-      await expect(editor.contentTabLabel).toBeVisible();
-      await expect(editor.contentTabPanel).toBeVisible();
+      await expect(editor.websiteTabLabel).toBeVisible();
+      await expect(editor.websiteTabPanel).toBeVisible();
     });
   });
 
@@ -20,12 +20,12 @@ test.describe("inline content editor", () => {
     test.beforeEach(async ({ page }) => {
       await page.goto("/yancy");
       const editor = new EditorPage(page);
-      await editor.contentTabLabel.click();
+      await editor.websiteTabLabel.click();
     });
 
     test("content panel shows app routes", async ({ page }) => {
       const editor = new EditorPage(page);
-      const pageItems = editor.contentTabPanel.locator("ul");
+      const pageItems = editor.websiteTabPanel.locator("ul");
       const demoRouteNames = ["index", "multi-blocks", "artist-page"];
       for (const name of demoRouteNames) {
         await expect(pageItems).toHaveText(new RegExp(name));
@@ -34,8 +34,8 @@ test.describe("inline content editor", () => {
 
     test("content panel can navigate to pages", async ({ page }) => {
       const editor = new EditorPage(page);
-      await editor.contentTabPanel.getByText("multi-blocks").click();
-      expect(editor.contentFrame).toHaveAttribute("src", "/multi");
+      await editor.websiteTabPanel.getByText("multi-blocks").click();
+      expect(editor.websiteFrame).toHaveAttribute("src", "/multi");
     });
   });
 
@@ -43,20 +43,20 @@ test.describe("inline content editor", () => {
     test.beforeEach(async ({ page }) => {
       await page.goto("/yancy");
       const editor = new EditorPage(page);
-      await editor.contentTabLabel.click();
-      await editor.contentTabPanel.getByText("index").click();
+      await editor.websiteTabLabel.click();
+      await editor.websiteTabPanel.getByText("index").click();
     });
 
     test("shows default block content", async ({ page }) => {
       const editor = new EditorPage(page);
-      await expect(editor.contentDocument.locator("body")).toContainText(
+      await expect(editor.websiteDocument.locator("body")).toContainText(
         "default landing page content",
       );
     });
 
     test("can edit a block's content", async ({ page, request }) => {
       const editor = new EditorPage(page);
-      const block = editor.contentDocument.locator("y-block[name=landing]");
+      const block = editor.websiteDocument.locator("y-block[name=landing]");
       expect(block).toHaveAttribute("contenteditable");
       await block.fill("New landing page content");
       await editor.waitForSave();
@@ -85,7 +85,7 @@ test.describe("inline content editor", () => {
       const url = "/fixture/restrict-editable";
       await editor.openPage(url);
 
-      const block = editor.contentDocument.locator("y-block[name=schedule]");
+      const block = editor.websiteDocument.locator("y-block[name=schedule]");
       expect(block).not.toHaveAttribute("contenteditable");
       const cell = block.locator("tbody tr:first-child td:first-of-type");
       expect(cell).toHaveAttribute("contenteditable");
@@ -114,15 +114,15 @@ test.describe("inline content editor", () => {
       test.beforeEach(async ({ page }) => {
         await page.goto("/yancy");
         const editor = new EditorPage(page);
-        await editor.contentTabLabel.click();
-        await editor.contentTabPanel.getByText("index").click();
+        await editor.websiteTabLabel.click();
+        await editor.websiteTabPanel.getByText("index").click();
       });
 
       test("clicking in content document updates text toolbar", async ({
         page,
       }) => {
         const editor = new EditorPage(page);
-        const landingBlock = editor.contentDocument.locator(
+        const landingBlock = editor.websiteDocument.locator(
           "y-block[name=landing]",
         );
         await landingBlock.click();
@@ -135,13 +135,13 @@ test.describe("inline content editor", () => {
         await expect(editor.textTagSelect).toHaveValue("h1");
 
         // XXX: Need slight delay to allow parent editor to be updated
-        await editor.contentDocument.getByText("outside").click({ delay: 50 });
+        await editor.websiteDocument.getByText("outside").click({ delay: 50 });
         expect(editor.textTagSelect).toBeDisabled();
       });
 
       test("modify block text style", async ({ page, request }) => {
         const editor = new EditorPage(page);
-        const landingBlock = editor.contentDocument.locator(
+        const landingBlock = editor.websiteDocument.locator(
           "y-block[name=landing]",
         );
         await landingBlock.locator("h1").click();

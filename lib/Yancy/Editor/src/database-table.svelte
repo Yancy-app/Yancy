@@ -9,19 +9,21 @@
     schema: YancySchema;
   };
 
+  interface Props extends HTMLTableAttributes {
+    schema: YancySchema;
+    src: string;
+    controls?: Snippet<[any]>;
+    query?: YancyListQuery;
+  }
+
   let {
     schema,
     src,
     controls,
     query,
+    class: className,
     ...attrs
-  }: {
-    schema: YancySchema;
-    src: string;
-    controls?: Snippet<[any]>;
-    query?: YancyListQuery;
-    attrs?: HTMLTableAttributes;
-  } = $props();
+  }: Props = $props();
 
   let columns: Array<ColumnDef> = $derived(buildColumns(schema));
   function buildColumns(jsonSchema: YancySchema | undefined): ColumnDef[] {
@@ -121,7 +123,7 @@
   {:else if !data.items?.length}
     <p>No items found.</p>
   {:else}
-    <table {...attrs} class="table">
+    <table {...attrs} class={["table", className]}>
       <thead>
         <tr>
           {#each columns as col}

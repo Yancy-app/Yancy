@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import type { YancySchema } from "../../lib/Yancy/Editor/src/types.d.ts";
 
 import ArrayField from "../../lib/Yancy/Editor/src/array-field.svelte";
-import type { UserEvent } from "@testing-library/user-event/dist/cjs/setup/setup.js";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
@@ -122,7 +121,7 @@ describe("ArrayField", () => {
     const user = userEvent.setup();
 
     let gotValue: typeof value | undefined = undefined;
-    const onchange = (v) => {
+    const onchange = (v: typeof value) => {
       gotValue = v;
     };
     render(ArrayField, {

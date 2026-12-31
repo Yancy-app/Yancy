@@ -9,6 +9,7 @@
     storage,
     errors = {},
     onchange = () => ({}),
+    disabled = false,
   }: {
     name: string;
     schema: YancySchema;
@@ -16,6 +17,7 @@
     errors?: any;
     storage: string;
     onchange?: (newValue: any[]) => void;
+    disabled?: boolean;
   } = $props();
   let newValue = $derived(JSON.parse(JSON.stringify(value)));
 
@@ -50,11 +52,12 @@
             schema={schema.items}
             value={newValue[index]}
             error={errors[index]}
+            {disabled}
             onchange={(changeValue) => updateValue(index, changeValue)}
           />
         {/if}}
       </li>
     {/each}
   </ol>
-  <button type="button" onclick={addItem}>Add</button>
+  <button type="button" onclick={addItem} {disabled}>Add</button>
 </div>

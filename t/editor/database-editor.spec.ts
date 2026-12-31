@@ -64,7 +64,8 @@ const handlers = [
   http.get<{ id?: string; schema: string }>(
     "/api/:schema/:id?",
     async ({ params }) => {
-      if (!params.id) {
+      const id = params.id;
+      if (!id) {
         // Fetching a list
         // TODO: Pagination from query params
         return HttpResponse.json({ items: data[params.schema] });
@@ -72,7 +73,7 @@ const handlers = [
       // Fetching a single item
       // TODO: Support x-id-field completely
       const item = data[params.schema].find(
-        (item) => item.schema_id.toString() === params.id.toString(),
+        (item) => item.schema_id.toString() === id.toString(),
       );
       if (!item) {
         return HttpResponse.json({ error: "Not found" }, { status: 404 });
@@ -233,7 +234,6 @@ describe("DatabaseEditor", () => {
     const onchange = vi.fn();
     render(DatabaseEditor, { src: "", schema: "schema", onchange });
     await new Promise((resolve) => setTimeout(resolve, 0));
-    const editor = screen.getByRole("region", { name: "Database Editor" });
     const editButton = screen.getAllByRole("button", { name: "Edit" })[0];
     await userEvent.click(editButton);
 

@@ -37,7 +37,7 @@ describe("MarkdownField", () => {
     render(MarkdownField, {
       id: "mdfield",
       value,
-      oninput: (v) => {
+      oninput: (v: string) => {
         newValue = v;
       },
     });

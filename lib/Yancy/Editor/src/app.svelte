@@ -11,7 +11,7 @@
 
   type tabName = "website" | "database";
   const originalTitle: string = "Yancy";
-  let base: string = window.Yancy.base;
+  let base: string = window.Yancy.base ?? "";
   function tabFromUrl(url: string): [tabName, string[], YancyListQuery] {
     const path = url.replace(location.origin, "").replace(base, "");
     const [rest, query] = splitPath(path);
@@ -159,7 +159,7 @@
   let databaseSchema: Array<[string, YancySchema]> = $state([]);
   onMount(async () => {
     const res = await fetch(base + "/api");
-    const apiSchema = await res.json();
+    const apiSchema = (await res.json()) as { [key: string]: any };
     databaseSchema = Object.entries(apiSchema).filter(
       ([k, v]) => !v["x-hidden"],
     );

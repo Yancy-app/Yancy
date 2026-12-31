@@ -39,6 +39,19 @@
 
   let element: HTMLElement | undefined = $state();
   let editorState: { editor: Editor | null } = $state({ editor: null });
+  interface Props
+    extends Omit<SvelteHTMLElements["div"], "oninput" | "class"> {
+    oninput: (newContent: string) => void;
+    value: string;
+    id: string;
+    detachToolbar?: boolean;
+    name: string;
+    label: string;
+    storage?: string;
+    disabled?: boolean;
+    class?: ClassValue;
+  }
+
   let {
     oninput,
     value,
@@ -47,17 +60,10 @@
     name,
     label,
     storage,
+    disabled,
+    class: className,
     ...attrs
-  }: {
-    oninput: (newContent: string) => void;
-    value: string;
-    id: string;
-    detachToolbar: boolean;
-    name: string;
-    label: string;
-    storage?: string;
-    attrs: SvelteHTMLElements["div"] & { class: ClassValue };
-  } = $props();
+  }: Props = $props();
 
   /**
    * True when we're triggering an update cascade. This happens both when a
@@ -99,9 +105,6 @@
         TextStyleKit.configure({
           color: {
             types: [TextStyle.name, ListItem.name],
-          },
-          textStyle: {
-            types: [ListItem.name],
           },
         }),
         Emoji.configure({
@@ -523,7 +526,7 @@
   <!-- The editor itself -->
   <div
     {...attrs}
-    class={["flex", "flex-col", "pico", attrs["class"]]}
+    class={["flex", "flex-col", "pico", className]}
     bind:this={element}
   ></div>
 </div>

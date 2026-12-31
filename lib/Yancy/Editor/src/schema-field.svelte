@@ -37,6 +37,7 @@
     name,
     id = name,
     testid,
+    disabled = false,
     ...rest
   }: {
     schema: YancySchema;
@@ -47,11 +48,12 @@
     name: string;
     id: string;
     testid?: string;
+    disabled?: boolean;
   } & AriaAttributes = $props();
 
   let attrs = $derived({
-    ...(name ? { name } : {}),
-    ...(id ? { id } : {}),
+    name,
+    id,
     ...(testid ? { ["data-testid"]: testid } : {}),
     ...rest,
   });
@@ -122,7 +124,7 @@
       class="textarea"
       aria-invalid={!!error}
       aria-errormessage={error ? id + "-error" : null}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       value={newValue ?? ""}
       oninput={(e) => updateField(e)}
     ></textarea>
@@ -135,7 +137,7 @@
       {storage}
       schema={schema.schema}
       value={newValue}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       onchange={updateValue}
     />
   {:else if type == "string" && schema.contentMediaType == "text/html"}
@@ -146,7 +148,7 @@
       label={schema.title || name}
       value={newValue}
       {storage}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       oninput={updateValue}
     />
   {:else if type == "array"}
@@ -155,7 +157,7 @@
       {storage}
       {schema}
       value={newValue}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       onchange={updateValue}
     />
   {:else if type == "boolean"}
@@ -166,7 +168,7 @@
       aria-invalid={!!error}
       aria-errormessage={error ? id + "-error" : null}
       checked={!isFalsey(newValue)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       onchange={(e: Event) => {
         updateValue((e.target as HTMLInputElement)?.checked);
       }}
@@ -181,7 +183,7 @@
       aria-errormessage={error ? id + "-error" : null}
       class="select"
       value={newValue}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       onchange={(e) => {
         updateValue((e.target as HTMLSelectElement).value);
       }}
@@ -201,7 +203,7 @@
       aria-invalid={!!error}
       aria-errormessage={error ? id + "-error" : null}
       value={newValue ?? 0}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       oninput={updateNumberField}
     />
     {#if error}
@@ -223,7 +225,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={newValue}
       onchange={(e) => updateField(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
     />
     {#if error}
       <small id={id + "-error"}>{error.$errors[0].message}</small>
@@ -237,7 +239,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={convertDateTime(newValue)}
       onchange={(e) => updateDateTime(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
     />
     {#if error}
       <small id={id + "-error"}>{error.$errors[0].message}</small>
@@ -251,7 +253,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={newValue}
       oninput={(e) => updateField(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
     />
     {#if error}
       <small id={id + "-error"}>{error.$errors[0].message}</small>
@@ -265,7 +267,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={newValue}
       oninput={(e) => updateField(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
     />
     {#if error}
       <small id={id + "-error"}>{error.$errors[0].message}</small>
@@ -279,7 +281,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={newValue}
       onchange={(e) => updateField(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       oninput={(e) => updateField(e)}
     />
     {#if error}
@@ -290,7 +292,7 @@
       {...attrs}
       {error}
       value={newValue}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
       onchange={updateValue}
       {storage}
     />
@@ -302,7 +304,7 @@
       aria-errormessage={error ? id + "-error" : null}
       value={newValue ?? ""}
       oninput={(e) => updateField(e)}
-      disabled={schema.readOnly}
+      disabled={schema.readOnly || disabled}
     />
     {#if error}
       <small id={id + "-error"}>{error.$errors[0].message}</small>

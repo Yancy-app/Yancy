@@ -1,10 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import { expect, test, describe, afterAll, afterEach, beforeAll } from "vitest";
-import userEvent from "@testing-library/user-event";
-import type { YancySchema } from "../../lib/Yancy/Editor/src/types.d.ts";
 
 import DatabaseTable from "../../lib/Yancy/Editor/src/database-table.svelte";
-import type { UserEvent } from "@testing-library/user-event/dist/cjs/setup/setup.js";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 

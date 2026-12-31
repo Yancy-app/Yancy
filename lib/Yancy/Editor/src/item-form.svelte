@@ -3,6 +3,14 @@
   import ObjectField from "./object-field.svelte";
   import type { HTMLFormAttributes } from "svelte/elements";
 
+  interface Props extends HTMLFormAttributes {
+    src: string;
+    schema: string;
+    item?: any;
+    onsave?: (item: { [key: string]: any }) => void;
+    oncancel?: () => void;
+  }
+
   let {
     src,
     schema,
@@ -10,14 +18,7 @@
     oncancel,
     onsave,
     ...attrs
-  }: {
-    src: string;
-    schema: string;
-    item: any;
-    onsave?: (item: { [key: string]: any }) => void;
-    oncancel?: () => void;
-    attrs: HTMLFormAttributes;
-  } = $props();
+  }: Props = $props();
 
   const apiUrl = src + "/api";
   const storageUrl = src + "/storage";
@@ -86,15 +87,15 @@
     let url = apiUrl + "/" + schema;
     // If some ID fields are not read-only, we need to use the old value in the
     // URL, and the new value in the form body.
-    if (dataSchema.idFields.every((k) => item[k])) {
-      url += "/" + dataSchema.idFields.map((k) => item[k]).join("/");
+    if (dataSchema.idFields.every((k: string) => item[k])) {
+      url += "/" + dataSchema.idFields.map((k: string) => item[k]).join("/");
     }
 
     // Remove all read-only fields, since we can't set them
-    for (const [key, schema] of Object.entries(
+    for (const [key, propSchema] of Object.entries(
       dataSchema.schema?.properties || {},
     )) {
-      if (typeof schema === "object" && schema?.readOnly) {
+      if (typeof propSchema === "object" && (propSchema as YancySchema).readOnly) {
         delete row[key];
       }
     }

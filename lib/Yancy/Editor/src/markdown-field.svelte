@@ -2,13 +2,13 @@
   import { marked } from "marked";
   import type { AriaAttributes } from "svelte/elements";
   let {
-    id,
+    id = "",
     value = "",
     oninput,
     error,
     ...rest
   }: {
-    id: string;
+    id?: string;
     value: string;
     oninput: (newValue: string) => void;
     error: any;

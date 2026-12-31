@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import ContentEditor from "../../../xt/integration/pages/ContentEditor";
-import DatabaseEditor from "../../../xt/integration/pages/DatabaseEditor";
 
 // This is the base number of pages (routes) set up in myapp.pl
 // TODO: We should probably instead test that individual known pages show up in

@@ -197,7 +197,6 @@
         onInteractOutside={cancelDialog}
         onPointerDownOutside={cancelDialog}
         onFocusOutside={cancelDialog}
-        class="dialog preset-filled-surface-100-900 animate-dialog"
       >
         <Portal>
           <Dialog.Backdrop class="fixed inset-0 bg-surface-100-900/75" />
@@ -205,7 +204,7 @@
             class="fixed inset-0 flex justify-center items-center"
           >
             <Dialog.Content
-              class="card w-contents min-w-2xl h-screen max-h-screen overflow-y-auto bg-surface-100-900 p-4 space-y-2 shadow-xl flex flex-col"
+              class="dialog preset-filled-surface-100-900 animate-dialog card w-contents min-w-2xl h-screen max-h-screen overflow-y-auto bg-surface-100-900 p-4 space-y-2 shadow-xl flex flex-col"
             >
               <header>
                 <Dialog.Title id="edit-item-heading" class="text-2xl font-bold"
