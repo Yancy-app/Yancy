@@ -11,10 +11,12 @@
     src = "/",
     storage = "./storage",
     onNavigate = () => {},
+    onPageNotFound = () => {},
   }: {
     src: string;
     storage: string;
     onNavigate: (newLocation: string) => void;
+    onPageNotFound: (path: string) => void;
   } = $props();
   let channel = new MessageChannel();
   let saving: boolean = $state(false);
@@ -54,6 +56,8 @@
 
       console.debug("telling iframe to enable editing");
       channel.port1.postMessage({ version: 0, name: "enable", storage });
+    } else if (e.data.name === "not_found") {
+      onPageNotFound(e.data.location);
     } else if (e.data.name === "input") {
       // Iframe is going to send every message, it's up to the editor to debounce.
       saving = true;

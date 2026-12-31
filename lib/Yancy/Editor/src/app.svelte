@@ -201,15 +201,29 @@
   }
 
   let showPageDialog = $state(false);
+  let newPage: Partial<Page> | undefined = $state();
   function showNewPageDialog() {
+    newPage = undefined;
+    showPageDialog = true;
+  }
+  function pageNotFound(path: string) {
+    newPage = { pattern: path };
     showPageDialog = true;
   }
   function savePage(page: Page) {
     refreshPages();
     closePageDialog();
+    if (page.pattern) {
+      navigateTab(
+        "website",
+        page.pattern.replace(/^\//, "").split("/"),
+        {},
+      );
+    }
   }
   function closePageDialog() {
     showPageDialog = false;
+    newPage = undefined;
   }
 </script>
 
@@ -265,6 +279,7 @@
           src="/"
           storage={base + "/storage"}
           onNavigate={websiteChanged}
+          onPageNotFound={pageNotFound}
         ></ContentEditor>
       {:else if currentTab == "database"}
         <DatabaseEditor
@@ -281,6 +296,7 @@
     onsave={savePage}
     oncancel={closePageDialog}
     open={showPageDialog}
+    page={newPage}
   />
 </div>
 

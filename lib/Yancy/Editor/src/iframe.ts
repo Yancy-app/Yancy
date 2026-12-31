@@ -8,6 +8,7 @@ import ContentField from "./content-field.svelte";
 import { mount } from "svelte";
 import "./iframe.css";
 
+const isNotFound = document.documentElement.dataset.yancyNotFound === "1";
 const Yancy = (window.Yancy ??= {});
 // By default, only allow an editor on the same origin as this page
 Yancy.allowOrigins ??= [window.location.origin];
@@ -172,7 +173,7 @@ window.addEventListener("message", (e: MessageEvent) => {
   console.debug('sending "ready" message');
   Yancy.editorPort.postMessage({
     version: 0,
-    name: "ready",
+    name: isNotFound ? "not_found" : "ready",
     location: window.location
       .toString()
       .replace(window.location.origin.toString(), ""),

@@ -13,7 +13,7 @@
   }: {
     src: string;
     open: boolean;
-    page?: Page;
+    page?: Partial<Page>;
     onsave: (page: Page) => void;
     oncancel: () => void;
   } = $props();
@@ -43,7 +43,7 @@
 
         <ItemForm
           aria-labelledby="edit-page-heading"
-          item={page}
+          item={page ?? {}}
           schema="pages"
           {src}
           onsave={save}

@@ -38,6 +38,9 @@ export type YancyIframeMessage = {
   name: string;
   location: string;
 };
+export type YancyNotFoundMessage = YancyIframeMessage & {
+  name: "not_found";
+};
 export type YancyBlock = {
   block_id?: number;
   name: string;

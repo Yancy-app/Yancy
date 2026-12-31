@@ -12,6 +12,18 @@ test.describe("content editor", () => {
     await page.goto("/yancy");
   });
 
+  test.describe("404 handling", () => {
+    test("prompts to create a missing page", async ({ page }) => {
+      const contentEditor = new ContentEditor(page);
+      await contentEditor.websiteTabLabel.click();
+      await contentEditor.openPage("/does-not-exist");
+
+      const form = contentEditor.pageEditForm;
+      await expect(form).toBeVisible();
+      await expect(form.getByLabel("pattern")).toHaveValue("/does-not-exist");
+    });
+  });
+
   test.describe("page menu", () => {
     test("page menu lists all pages", async ({ page }) => {
       const editor = new ContentEditor(page);

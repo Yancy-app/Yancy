@@ -43,6 +43,15 @@ subtest 'editor handles all routes under given root' => sub {
       $t->get_ok( '/yancy/api' )->status_is( 200 )
         ->json_has( '/people', 'model schema route' );
     };
+
+    subtest 'editor 404 page' => sub {
+      # The editor replaces the default 404 template so that any missing
+      # page can tell the editor to offer creating it.
+      $t->get_ok( '/nonexistent' )->status_is( 404 )
+        ->text_is( title => 'Page not found', 'editor 404 title' )
+        ->content_like( qr{/editor/iframe\.es\.js}, 'includes iframe script' )
+        ->content_like( qr{data-yancy-not-found}, 'marks page as not found' );
+    };
 };
 
 subtest 'non-default backend' => sub {
