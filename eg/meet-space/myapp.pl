@@ -68,7 +68,7 @@ my %model_schema = (
 );
 
 ### Mojolicious::Plugin::Yancy
-# XXX: This should be all handled by Mojolicious::Plugin::Yancy 
+# XXX: This should be all handled by Mojolicious::Plugin::Yancy
 use Mojo::SQLite;
 my $db = Mojo::SQLite->new('sqlite::temp:');
 $db->migrations->from_data->migrate;
@@ -254,11 +254,13 @@ DROP TABLE locations;
     </div>
 
     <!-- XXX: These script tags should be provided by a helper -->
-    %= javascript type => 'module', defer => '', src => '/editor/iframe.es.js'
-    <script>
-      window.Yancy ||= {};
-      Yancy.allowOrigins = [new RegExp("http://localhost:\\d+"), new RegExp("http://127\\.0\\.0\\.1:\\d+")];
-    </script>
+    %= javascript type => 'module', src => '/editor/iframe.es.js'
+    %= javascript type => 'module', begin
+      window.Yancy.allowOrigins = [
+        new RegExp("http://localhost:\\d+"),
+        new RegExp("http://127\\.0\\.0\\.1:\\d+"),
+      ];
+    % end
 
   </body>
 </html>
