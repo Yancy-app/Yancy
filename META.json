@@ -4,7 +4,7 @@
       "Doug Bell <preaction@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.012, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.036, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -26,8 +26,7 @@
    "prereqs" : {
       "configure" : {
          "requires" : {
-            "ExtUtils::MakeMaker" : "0",
-            "File::ShareDir::Install" : "0.06"
+            "ExtUtils::MakeMaker" : "0"
          },
          "suggests" : {
             "JSON::PP" : "2.27300"
@@ -41,7 +40,7 @@
             "File::Spec::Functions" : "0",
             "FindBin" : "0",
             "JSON::Validator" : "5.00",
-            "Mojolicious" : "9",
+            "Mojolicious" : "9.48",
             "Mojolicious::Plugin::I18N" : "1.6",
             "Mojolicious::Plugin::OpenAPI" : "5.00",
             "Role::Tiny" : "2.000001",
@@ -68,155 +67,127 @@
    "provides" : {
       "Mojolicious::Plugin::Yancy" : {
          "file" : "lib/Mojolicious/Plugin/Yancy.pm",
-         "version" : "1.088"
-      },
-      "Yancy" : {
-         "file" : "lib/Yancy.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend" : {
          "file" : "lib/Yancy/Backend.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Backend::Dbic" : {
-         "file" : "lib/Yancy/Backend/Dbic.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Memory" : {
          "file" : "lib/Yancy/Backend/Memory.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::MojoDB" : {
          "file" : "lib/Yancy/Backend/MojoDB.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Mysql" : {
          "file" : "lib/Yancy/Backend/Mysql.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Pg" : {
          "file" : "lib/Yancy/Backend/Pg.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Role::DBI" : {
          "file" : "lib/Yancy/Backend/Role/DBI.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Role::Sync" : {
          "file" : "lib/Yancy/Backend/Role/Sync.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Backend::Sqlite" : {
          "file" : "lib/Yancy/Backend/Sqlite.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
-      "Yancy::Command::backend" : {
-         "file" : "lib/Yancy/Command/backend.pm",
-         "version" : "1.088"
+      "Yancy::Content" : {
+         "file" : "lib/Yancy/Content.pm",
+         "version" : "1.089"
       },
-      "Yancy::Command::backend::copy" : {
-         "file" : "lib/Yancy/Command/backend/copy.pm",
-         "version" : "1.088"
+      "Yancy::Content::Schema::Blocks" : {
+         "file" : "lib/Yancy/Content/Schema/Blocks.pm",
+         "version" : "1.089"
       },
-      "Yancy::Controller::Yancy" : {
-         "file" : "lib/Yancy/Controller/Yancy.pm",
-         "version" : "1.088"
+      "Yancy::Content::Schema::Pages" : {
+         "file" : "lib/Yancy/Content/Schema/Pages.pm",
+         "version" : "1.089"
       },
-      "Yancy::Controller::Yancy::API" : {
-         "file" : "lib/Yancy/Controller/Yancy/API.pm",
-         "version" : "1.088"
+      "Yancy::Controller::Model" : {
+         "file" : "lib/Yancy/Controller/Model.pm",
+         "version" : "1.089"
       },
-      "Yancy::Controller::Yancy::MultiTenant" : {
-         "file" : "lib/Yancy/Controller/Yancy/MultiTenant.pm",
-         "version" : "1.088"
+      "Yancy::Controller::Storage" : {
+         "file" : "lib/Yancy/Controller/Storage.pm",
+         "version" : "1.089"
       },
       "Yancy::I18N" : {
          "file" : "lib/Yancy/I18N.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::I18N::en" : {
          "file" : "lib/Yancy/I18N/en.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Model" : {
          "file" : "lib/Yancy/Model.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Model::Item" : {
          "file" : "lib/Yancy/Model/Item.pm",
-         "version" : "1.088"
+         "version" : "1.089"
+      },
+      "Yancy::Model::Layer" : {
+         "file" : "lib/Yancy/Model/Layer.pm",
+         "version" : "1.089"
       },
       "Yancy::Model::Schema" : {
          "file" : "lib/Yancy/Model/Schema.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
-      "Yancy::Plugin::Auth" : {
-         "file" : "lib/Yancy/Plugin/Auth.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::Basic" : {
-         "file" : "lib/Yancy/Plugin/Auth/Basic.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::Github" : {
-         "file" : "lib/Yancy/Plugin/Auth/Github.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::OAuth2" : {
-         "file" : "lib/Yancy/Plugin/Auth/OAuth2.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::Password" : {
-         "file" : "lib/Yancy/Plugin/Auth/Password.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::Role::RequireUser" : {
-         "file" : "lib/Yancy/Plugin/Auth/Role/RequireUser.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::Auth::Token" : {
-         "file" : "lib/Yancy/Plugin/Auth/Token.pm",
-         "version" : "1.088"
+      "Yancy::Plugin::Content" : {
+         "file" : "lib/Yancy/Plugin/Content.pm",
+         "version" : "1.089"
       },
       "Yancy::Plugin::Editor" : {
          "file" : "lib/Yancy/Plugin/Editor.pm",
-         "version" : "1.088"
-      },
-      "Yancy::Plugin::File" : {
-         "file" : "lib/Yancy/Plugin/File.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Plugin::Form" : {
          "file" : "lib/Yancy/Plugin/Form.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
       "Yancy::Plugin::Form::Bootstrap4" : {
          "file" : "lib/Yancy/Plugin/Form/Bootstrap4.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       },
-      "Yancy::Plugin::Roles" : {
-         "file" : "lib/Yancy/Plugin/Roles.pm",
-         "version" : "1.088"
+      "Yancy::Plugin::Storage" : {
+         "file" : "lib/Yancy/Plugin/Storage.pm",
+         "version" : "1.089"
+      },
+      "Yancy::Storage" : {
+         "file" : "lib/Yancy/Storage.pm",
+         "version" : "1.089"
       },
       "Yancy::Util" : {
          "file" : "lib/Yancy/Util.pm",
-         "version" : "1.088"
+         "version" : "1.089"
       }
    },
    "release_status" : "stable",
    "resources" : {
       "bugtracker" : {
-         "web" : "https://github.com/preaction/Yancy/issues"
+         "web" : "https://github.com/Yancy-app/Yancy/issues"
       },
       "homepage" : "http://preaction.me/yancy/",
       "repository" : {
          "type" : "git",
-         "url" : "https://github.com/preaction/Yancy.git",
-         "web" : "https://github.com/preaction/Yancy"
+         "url" : "https://github.com/Yancy-app/Yancy.git",
+         "web" : "https://github.com/Yancy-app/Yancy"
       },
       "x_IRC" : "irc://irc.libera.chat/#mojo-yancy"
    },
-   "version" : "1.088",
+   "version" : "1.089",
    "x_authority" : "cpan:PREACTION",
    "x_contributors" : [
       "Boris D\u00e4ppen <bdaeppen.perl@gmail.com>",
@@ -231,7 +202,7 @@
       "William Lindley <wlindley@wlindley.com>",
       "Wojtek Ba\u017cant <wojciech.bazant+ebi@gmail.com>"
    ],
-   "x_generated_by_perl" : "v5.28.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.06"
+   "x_generated_by_perl" : "v5.42.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
+   "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
-

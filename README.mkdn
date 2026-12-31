@@ -1,105 +1,158 @@
 # NAME
 
-Yancy - The Best Web Framework Deserves the Best CMS
+Mojolicious::Plugin::Yancy - The Best Web Framework Deserves the Best CMS
 
 # VERSION
 
-version 1.088
+version 1.089
+
+# SYNOPSIS
+
+    use Mojolicious::Lite;
+    plugin Yancy => backend => 'sqlite:myapp.db'; # mysql, pg...
+    app->start;
 
 # DESCRIPTION
 
-Yancy is a simple content management system (CMS) for the [Mojolicious](https://metacpan.org/pod/Mojolicious) web framework.
+This plugin allows you to add a simple content management system (CMS)
+to administrate content on your [Mojolicious](https://metacpan.org/pod/Mojolicious) site. This includes
+a JavaScript web application to edit the content and a REST API to help
+quickly build your own application.
 
-<div>
-    <div style="display: flex">
-    <div style="margin: 3px; flex: 1 1 50%">
-    <img alt="Screenshot of list of Futurama characters" src="https://raw.github.com/preaction/Yancy/master/eg/doc-site/public/screenshot.png?raw=true" style="max-width: 100%" width="600">
-    </div>
-    <div style="margin: 3px; flex: 1 1 50%">
-    <img alt="Screenshot of editing form for a person" src="https://raw.github.com/preaction/Yancy/master/eg/doc-site/public/screenshot-edit.png?raw=true" style="max-width: 100%" width="600">
-    </div>
-    </div>
-</div>
+Get started with [the Yancy documentation](https://metacpan.org/pod/Yancy%3A%3AGuides)!
 
-Get started with [the Yancy documentation](https://metacpan.org/pod/Yancy::Guides)!
+# CONFIGURATION
 
-This file documents the application base class. You can use this class directly
-via the `yancy` command, or you can extend this class to build your own app.
+For getting started with a configuration for Yancy, see
+the ["Yancy Guides"](https://metacpan.org/pod/Yancy%3A%3AGuides).
 
-# Starting Your Own Yancy Application
+Additional configuration keys accepted by the plugin are:
 
-If you have an existing [Mojolicious](https://metacpan.org/pod/Mojolicious) application you want to add Yancy
-to, see [Mojolicious::Plugin::Yancy](https://metacpan.org/pod/Mojolicious::Plugin::Yancy).
+- backend
 
-The base Yancy class exists to provide a way to rapidly prototype a data-driven
-web application. Apps that inherit from Yancy get these features out-of-the-box:
+    In addition to specifying the backend as a single URL (see ["Database
+    Backend"](https://metacpan.org/pod/Yancy%3A%3AGuides%3A%3ASchema#Database-Backend)), you can specify it as
+    a hashref of `class => $db`. This allows you to share database
+    connections.
 
-- The Yancy CMS ([Mojolicious::Plugin::Yancy](https://metacpan.org/pod/Mojolicious::Plugin::Yancy))
-- Database editor ([Yancy::Plugin::Editor](https://metacpan.org/pod/Yancy::Plugin::Editor))
-- User logins ([Yancy::Plugin::Auth](https://metacpan.org/pod/Yancy::Plugin::Auth))
-- Role-based access controls ([Yancy::Plugin::Roles](https://metacpan.org/pod/Yancy::Plugin::Roles))
+        use Mojolicious::Lite;
+        use Mojo::Pg;
+        helper pg => sub { state $pg = Mojo::Pg->new( 'postgres:///myapp' ) };
+        plugin Yancy => { backend => { Pg => app->pg } };
 
-If you're familiar with developing Mojolicious applications, you can start
-from the app skeleton at [https://github.com/preaction/Yancy/tree/master/eg/skeleton](https://github.com/preaction/Yancy/tree/master/eg/skeleton).
+- model
 
-To begin writing a new application from scratch, create a `lib`
-directory and add a `MyApp.pm` file that extends the `Yancy` class:
+    (optional) Specify a model class or object that extends [Yancy::Model](https://metacpan.org/pod/Yancy%3A%3AModel).
+    By default, will create a basic [Yancy::Model](https://metacpan.org/pod/Yancy%3A%3AModel) object.
 
-    package MyApp;
-    use Mojo::Base 'Yancy', -signatures;
+        plugin Yancy => { backend => { Pg => app->pg }, model => 'MyApp::Model' };
 
-As in any other [Mojolicious](https://metacpan.org/pod/Mojolicious) app, add your routes, plugins, and other setup to
-the `startup` method. Don't forget to call Yancy's ["startup"](#startup) method!
+        my $model = Yancy::Model->with_roles( 'MyRole' );
+        plugin Yancy => { backend => { Pg => app->pg }, model => $model };
 
-    sub startup( $self ) {
-        $self->SUPER::startup;
-        # ... Add your routes and other setup here
+- route
+
+    A base route to add the Yancy editor to. This allows you to customize
+    the URL and add authentication or authorization. Defaults to allowing
+    access to the Yancy web application under `/yancy`, and the REST API
+    under `/yancy/api`.
+
+    This can be a string or a [Mojolicious::Routes::Route](https://metacpan.org/pod/Mojolicious%3A%3ARoutes%3A%3ARoute) object.
+
+        # These are equivalent
+        use Mojolicious::Lite;
+        plugin Yancy => { route => app->routes->any( '/admin' ) };
+        plugin Yancy => { route => '/admin' };
+
+- return\_to
+
+    The URL to use for the "Back to Application" link. Defaults to `/`.
+
+# HELPERS
+
+This plugin adds some helpers for use in routes, templates, and plugins.
+
+## yancy.model
+
+    my $model = $c->yancy->model;
+    my $schema = $c->yancy->model( $schema_name );
+
+Return the [Yancy::Model](https://metacpan.org/pod/Yancy%3A%3AModel) or a [Yancy::Model::Schema](https://metacpan.org/pod/Yancy%3A%3AModel%3A%3ASchema) by name.
+
+## yancy.form
+
+By default, the [Yancy::Plugin::Form::Bootstrap4](https://metacpan.org/pod/Yancy%3A%3APlugin%3A%3AForm%3A%3ABootstrap4) form plugin is
+loaded.  You can override this with your own form plugin. See
+[Yancy::Plugin::Form](https://metacpan.org/pod/Yancy%3A%3APlugin%3A%3AForm) for more information.
+
+## File storage
+
+By default, the editor stores uploaded files in a [Yancy::Storage](https://metacpan.org/pod/Yancy%3A%3AStorage)
+rooted at `$MOJO_HOME/public/uploads`. You can override this with
+`editor => { storage => ... }`. See [Yancy::Storage](https://metacpan.org/pod/Yancy%3A%3AStorage) for more
+information.
+
+## yancy.plugin
+
+Add a Yancy plugin. Yancy plugins are Mojolicious plugins that require
+Yancy features and are found in the [Yancy::Plugin](https://metacpan.org/pod/Yancy%3A%3APlugin) namespace.
+
+    use Mojolicious::Lite;
+    plugin 'Yancy';
+    app->yancy->plugin( 'Auth::Basic', { schema => 'users' } );
+
+You can also add the Yancy::Plugin namespace into the default plugin
+lookup locations. This allows you to treat them like any other
+Mojolicious plugin.
+
+    # Lite app
+    use Mojolicious::Lite;
+    plugin 'Yancy', ...;
+    unshift @{ app->plugins->namespaces }, 'Yancy::Plugin';
+    plugin 'Auth::Basic', ...;
+
+    # Full app
+    use Mojolicious;
+    sub startup {
+        my ( $app ) = @_;
+        $app->plugin( 'Yancy', ... );
+        unshift @{ $app->plugins->namespaces }, 'Yancy::Plugin';
+        $app->plugin( 'Auth::Basic', ... );
     }
 
-Next, create a configuration file named `my_app.conf` to connect to your database:
+Yancy does not do this for you to avoid namespace collisions.
 
-    {
-        backend => 'sqlite:my_app.db',
+## log\_die
+
+Raise an exception with ["raise" in Mojo::Exception](https://metacpan.org/pod/Mojo%3A%3AException#raise), first logging
+using ["fatal" in Mojo::Log](https://metacpan.org/pod/Mojo%3A%3ALog#fatal) (through the [`log` helper](https://metacpan.org/pod/Mojolicious%3A%3APlugin%3A%3ADefaultHelpers#log).
+
+# TEMPLATES
+
+This plugin uses the following templates. To override these templates
+with your own theme, provide a template with the same name. Remember to
+add your template paths to the beginning of the list of paths to be sure
+your templates are found first:
+
+    # Mojolicious::Lite
+    unshift @{ app->renderer->paths }, 'template/directory';
+    unshift @{ app->renderer->classes }, __PACKAGE__;
+
+    # Mojolicious
+    sub startup {
+        my ( $app ) = @_;
+        unshift @{ $app->renderer->paths }, 'template/directory';
+        unshift @{ $app->renderer->classes }, __PACKAGE__;
     }
 
-Last, create a [simple application script](https://docs.mojolicious.org/Mojolicious/Guides/Growing#Simplified-application-script)
-named `script/my_app` to start your application:
+- layouts/yancy.html.ep
 
-    #!/usr/bin/env perl
-
-    use Mojo::Base -strict;
-    use lib qw(lib);
-    use Mojolicious::Commands;
-
-    # Start command line interface for application
-    Mojolicious::Commands->start_app('MyApp');
-
-Now you can run `./script/my_app daemon` to start your app!
-
-To make developing your app easy and fun, make sure you're familiar with
-these guides:
-
-- [The Mojolicious tutorial and guides](https://docs.mojolicious.org)
-- [The Yancy tutorial](https://metacpan.org/pod/Yancy::Guides::Tutorial)
-- [The Yancy guides](https://metacpan.org/pod/Yancy::Guides)
-
-# BUNDLED PROJECTS
-
-This project bundles some other projects with the following licenses:
-
-- [jQuery](http://jquery.com) (version 3.2.1) Copyright JS Foundation and other contributors (MIT License)
-- [Bootstrap](http://getbootstrap.com) (version 4.3.1) Copyright 2011-2019 the Bootstrap Authors and Twitter, Inc. (MIT License)
-- [Popper.js](https://popper.js.org) (version 1.13.0) Copyright 2017 Federico Zivolo (MIT License)
-- [FontAwesome](http://fontawesome.io) (version 4.7.0) Copyright Dave Gandy (SIL OFL 1.1 and MIT License)
-- [Vue.js](http://vuejs.org) (version 2.5.3) Copyright 2013-2018, Yuxi (Evan) You (MIT License)
-- [marked](https://github.com/chjj/marked) (version 0.3.12) Copyright 2011-2018, Christopher Jeffrey (MIT License)
-
-The bundled versions of these modules may change. If you rely on these in your own app,
-be sure to watch the changelog for version updates.
+    This layout template surrounds all other Yancy templates.  Like all
+    Mojolicious layout templates, a replacement should use the `content`
+    helper to display the page content. Additionally, a replacement should
+    use `content_for 'head'` to add content to the `head` element.
 
 # SEE ALSO
-
-[Mojolicious](https://metacpan.org/pod/Mojolicious)
 
 # AUTHOR
 
