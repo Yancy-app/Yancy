@@ -33,16 +33,17 @@ L<Yancy>
 
 use Mojo::Base '-strict';
 use Exporter 'import';
-use List::Util qw( all any none first );
+use List::Util   qw( all any none first );
 use Mojo::Loader qw( load_class );
 use Scalar::Util qw( blessed );
 use Mojo::JSON::Pointer;
 use Mojo::JSON qw( to_json );
 use Mojo::Util qw( xml_escape );
-use Carp qw( carp );
+use Carp       qw( carp );
 use JSON::Validator;
 
-our @EXPORT_OK = qw( load_backend curry currym copy_inline_refs match derp fill_brackets
+our @EXPORT_OK =
+    qw( load_backend curry currym copy_inline_refs match derp fill_brackets
     is_type is_required order_by is_format json_validator routify );
 
 =sub load_backend
@@ -75,8 +76,8 @@ objects.
 
 # This allows users to pass in the database object directly
 our %BACKEND_CLASSES = (
-    'Mojo::Pg' => 'pg',
-    'Mojo::mysql' => 'mysql',
+    'Mojo::Pg'     => 'pg',
+    'Mojo::mysql'  => 'mysql',
     'Mojo::SQLite' => 'sqlite',
 );
 
@@ -90,7 +91,7 @@ sub load_backend {
     my ( $config, $schema ) = @_;
 
     # Maybe we already have a backend
-    if (blessed $config && $config->isa('Yancy::Backend')) {
+    if ( blessed $config && $config->isa( 'Yancy::Backend' ) ) {
         return $config;
     }
 
@@ -98,7 +99,7 @@ sub load_backend {
     if ( !ref $config ) {
         ( $type ) = $config =~ m{^([^:]+)};
         $type = $TYPE_ALIAS{ $type } // $type;
-        $arg = $config;
+        $arg  = $config;
     }
     elsif ( blessed $config ) {
         for my $class ( keys %BACKEND_CLASSES ) {
@@ -161,8 +162,9 @@ See L</curry> for an example.
 sub currym {
     my ( $obj, $meth, @args ) = @_;
     my $sub = $obj->can( $meth )
-        || die sprintf q{Can't curry method "%s" on object of type "%s": Method is not implemented},
-            $meth, blessed( $obj );
+        || die sprintf
+        q{Can't curry method "%s" on object of type "%s": Method is not implemented},
+        $meth, blessed( $obj );
     return curry( $sub, $obj, @args );
 }
 
@@ -188,40 +190,42 @@ new location.
 
 sub copy_inline_refs {
     my ( $schema, $pointer, $usschema, $uspointer, $refmap ) = @_;
-    $usschema //= Mojo::JSON::Pointer->new( $schema )->get( $pointer );
+    $usschema  //= Mojo::JSON::Pointer->new( $schema )->get( $pointer );
     $uspointer //= '';
     $refmap ||= {};
     return { '$ref' => $refmap->{ $uspointer } } if $refmap->{ $uspointer };
     $refmap->{ $pointer } = "#$uspointer"
-        unless ref $usschema eq 'HASH' and $usschema->{'$ref'};
+        unless ref $usschema eq 'HASH' and $usschema->{ '$ref' };
     return $usschema
-        unless ref $usschema eq 'ARRAY' or ref $usschema eq 'HASH';
+        unless ref $usschema eq 'ARRAY'
+        or ref $usschema eq 'HASH';
     my $counter = 0;
-    return [ map copy_inline_refs(
-        $schema,
-        $pointer.'/'.$counter++,
-        $_,
-        $uspointer.'/'.$counter++,
-        $refmap,
-    ), @$usschema ] if ref $usschema eq 'ARRAY';
+    return [
+        map copy_inline_refs(
+            $schema, $pointer . '/' . $counter++,
+            $_,      $uspointer . '/' . $counter++,
+            $refmap,
+        ),
+        @$usschema
+        ]
+        if ref $usschema eq 'ARRAY';
     # HASH
-    my $ref = $usschema->{'$ref'};
-    return { map { $_ => copy_inline_refs(
-        $schema,
-        $pointer.'/'.$_,
-        $usschema->{ $_ },
-        $uspointer.'/'.$_,
-        $refmap,
-    ) } sort keys %$usschema } if !$ref;
+    my $ref = $usschema->{ '$ref' };
+    return {
+        map {
+            $_ => copy_inline_refs(
+                $schema,
+                $pointer . '/' . $_,
+                $usschema->{ $_ },
+                $uspointer . '/' . $_, $refmap,
+            )
+        } sort keys %$usschema
+    } if !$ref;
     $ref =~ s:^#::;
     return { '$ref' => $refmap->{ $ref } } if $refmap->{ $ref };
-    copy_inline_refs(
-        $schema,
-        $ref,
+    copy_inline_refs( $schema, $ref,
         Mojo::JSON::Pointer->new( $schema )->get( $ref ),
-        $uspointer,
-        $refmap,
-    );
+        $uspointer, $refmap, );
 }
 
 =sub match
@@ -247,7 +251,7 @@ sub match {
     for my $key ( keys %$match ) {
         if ( $key =~ /^-(not_)?bool/ ) {
             my $want_false = $1;
-            $key = $match->{ $key }; # the actual field
+            $key = $match->{ $key };          # the actual field
             $test{ $key } = sub {
                 my ( $value, $key ) = @_;
                 return $want_false ? !$value : !!$value;
@@ -269,7 +273,10 @@ sub match {
                     return 0 if !defined $value;
                     if ( ref $value eq 'ARRAY' ) {
                         if ( ref $expect eq 'ARRAY' ) {
-                            return all { my $e = $_; any { $_ eq $e } @$value } @$expect;
+                            return all {
+                                my $e = $_;
+                                any { $_ eq $e } @$value
+                            } @$expect;
                         }
                         elsif ( !ref $expect ) {
                             return any { $_ eq $expect } @$value;
@@ -295,7 +302,10 @@ sub match {
                     return 1 if !defined $value;
                     if ( ref $value eq 'ARRAY' ) {
                         if ( ref $expect eq 'ARRAY' ) {
-                            return all { my $e = $_; none { $_ eq $e } @$value } @$expect;
+                            return all {
+                                my $e = $_;
+                                none { $_ eq $e } @$value
+                            } @$expect;
                         }
                         elsif ( !ref $expect ) {
                             return none { $_ eq $expect } @$value;
@@ -321,7 +331,7 @@ sub match {
                 my $expect = $match->{ $key }{ '!=' };
                 $test{ $key } = sub {
                     my ( $got, $key ) = @_;
-                    if ( !defined $expect || !defined $got) {
+                    if ( !defined $expect || !defined $got ) {
                         return defined $got != defined $expect;
                     }
                     return $got ne $expect;
@@ -345,12 +355,11 @@ sub match {
         }
     }
 
-    my $passes
-        = grep {
-            !defined $test{ $_ } ? !defined $item->{ $_ }
+    my $passes = grep {
+             !defined $test{ $_ }         ? !defined $item->{ $_ }
             : ref $test{ $_ } eq 'Regexp' ? $item->{ $_ } =~ $test{ $_ }
-            : ref $test{ $_ } eq 'CODE' ? $test{ $_ }->( $item->{ $_ }, $_ )
-            : ($item->{ $_ }//'') eq ($test{ $_ }//'')
+            : ref $test{ $_ } eq 'CODE'   ? $test{ $_ }->( $item->{ $_ }, $_ )
+            : ( $item->{ $_ } // '' ) eq ( $test{ $_ } // '' )
         }
         keys %test;
 
@@ -381,15 +390,14 @@ sub order_by {
     }
 
     my @ordered = sort {
-            for my $item ( @sort_items ) {
-                my $cmp = $item->[0] eq '-asc'
-                    ? ($a->{ $item->[1] }//'') cmp ($b->{ $item->[1] }//'')
-                    : ($b->{ $item->[1] }//'') cmp ($a->{ $item->[1] }//'')
-                    ;
-                return $cmp || next;
-            }
+        for my $item ( @sort_items ) {
+            my $cmp =
+                $item->[ 0 ] eq '-asc'
+                ? ( $a->{ $item->[ 1 ] } // '' ) cmp ( $b->{ $item->[ 1 ] } // '' )
+                : ( $b->{ $item->[ 1 ] } // '' ) cmp ( $a->{ $item->[ 1 ] } // '' );
+            return $cmp || next;
         }
-        @$unordered;
+    } @$unordered;
 
     return \@ordered;
 }
@@ -418,7 +426,9 @@ Values in the C<$item> hashref will be escaped with L<Mojo::Util/xml_escape>.
 
 sub fill_brackets {
     my ( $template, $item ) = @_;
-    return scalar $template =~ s/(?<!\\)\{\s*([^\s\}]+)\s*\}/xml_escape $item->{$1}/reg;
+    return
+        scalar $template =~
+        s/(?<!\\)\{\s*([^\s\}]+)\s*\}/xml_escape $item->{$1}/reg;
 }
 
 =sub is_type
@@ -474,8 +484,8 @@ Returns true if the given JSON schema requires the given property.
 =cut
 
 sub is_required {
-  my ( $schema, $prop_name ) = @_;
-  return any { $_ eq $prop_name } $schema->{required}->@*;
+    my ( $schema, $prop_name ) = @_;
+    return any { $_ eq $prop_name } $schema->{ required }->@*;
 }
 
 =sub derp
@@ -494,14 +504,15 @@ our @CARP_NOT = qw(
     Mojolicious::Renderer
 );
 our %DERPED;
+
 sub derp(@) {
     my @args = @_;
-    my $key = to_json [ caller, @args ];
+    my $key  = to_json [ caller, @args ];
     return if $DERPED{ $key };
-    if ( $args[0] !~ /\.$/ ) {
-        $args[0] .= '.';
+    if ( $args[ 0 ] !~ /\.$/ ) {
+        $args[ 0 ] .= '.';
     }
-    carp sprintf( $args[0], @args[1..$#args] );
+    carp sprintf( $args[ 0 ], @args[ 1 .. $#args ] );
     $DERPED{ $key } = 1;
 }
 
@@ -516,14 +527,14 @@ necessary attributes.
 
 sub json_validator {
     my ( $schema ) = @_;
-    my $v = JSON::Validator->new( coerce => 'bool,def,num,str' );
-    my $formats = $v->formats;
+    my $v          = JSON::Validator->new( coerce => 'bool,def,num,str' );
+    my $formats    = $v->formats;
     $formats->{ password } = sub { undef };
     $formats->{ filepath } = sub { undef };
     $formats->{ markdown } = sub { undef };
-    $formats->{ tel } = sub { undef };
+    $formats->{ tel }      = sub { undef };
     $formats->{ textarea } = sub { undef };
-    $formats->{ binary } = sub { undef };
+    $formats->{ binary }   = sub { undef };
     return $v;
 }
 
@@ -535,8 +546,7 @@ sub routify {
     my ( $app, $maybe_route ) = @_;
     return blessed $maybe_route && $maybe_route->isa( 'Mojolicious::Routes::Route' )
         ? $maybe_route
-        : $app->routes->any( $maybe_route )
-        ;
+        : $app->routes->any( $maybe_route );
 }
 
 1;

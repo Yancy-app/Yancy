@@ -117,11 +117,13 @@ L<Mojo::Pg>, L<Yancy>
 =cut
 
 use Mojo::Base 'Yancy::Backend::MojoDB';
-use Mojo::JSON qw( encode_json );
+use Mojo::JSON   qw( encode_json );
 use Scalar::Util qw( blessed );
+
 BEGIN {
     eval { require Mojo::Pg; Mojo::Pg->VERSION( 4.03 ); 1 }
-        or die "Could not load Pg backend: Mojo::Pg version 4.03 or higher required\n";
+        or die
+        "Could not load Pg backend: Mojo::Pg version 4.03 or higher required\n";
 }
 
 sub new {
@@ -138,38 +140,39 @@ sub new {
         }
         return $class->SUPER::new( $pg, $schema );
     }
-    my $found = (my $connect = $driver) =~ s{^.*?:}{};
-    return $class->SUPER::new(
-        Mojo::Pg->new( $found ? "postgres:$connect" : () ),
-        $schema,
-    );
+    my $found = ( my $connect = $driver ) =~ s{^.*?:}{};
+    return $class->SUPER::new( Mojo::Pg->new( $found ? "postgres:$connect" : () ),
+        $schema, );
 }
 
 sub table_info {
     my ( $self ) = @_;
     my $dbh = $self->dbh;
-    my $schema = $self->driver->db->query( 'SELECT current_schema()' )->array->[0];
-    return $dbh->table_info( undef, $schema, '%', undef )->fetchall_arrayref({});
+    my $schema =
+        $self->driver->db->query( 'SELECT current_schema()' )->array->[ 0 ];
+    return $dbh->table_info( undef, $schema, '%', undef )->fetchall_arrayref( {} );
 }
 
 sub fixup_default {
     my ( $self, $value ) = @_;
     return undef if !defined $value or $value =~ /^nextval/i or $value eq 'NULL';
-    return "now" if $value =~ /^(?:NOW|(?:CURRENT_|LOCAL|STATEMENT_|TRANSACTION_|CLOCK_)(?:DATE|TIME(?:STAMP)?))(?:\(\))?/i;
+    return "now"
+        if $value =~
+        /^(?:NOW|(?:CURRENT_|LOCAL|STATEMENT_|TRANSACTION_|CLOCK_)(?:DATE|TIME(?:STAMP)?))(?:\(\))?/i;
     return 0 if $value eq '0.0';
-    $self->driver->db->query( 'SELECT ' . $value )->array->[0];
+    $self->driver->db->query( 'SELECT ' . $value )->array->[ 0 ];
 }
 
 sub create {
     my ( $self, $coll, $params ) = @_;
     $params = $self->normalize( $coll, $params );
     my $id_field = $self->id_field( $coll );
-    my $res = $self->driver->db->insert( $coll, $params, { returning => $id_field } );
+    my $res =
+        $self->driver->db->insert( $coll, $params, { returning => $id_field } );
     my $row = $res->hash;
     return ref $id_field eq 'ARRAY'
-        ? { map { $_ => $row->{$_} } @$id_field }
-        : $row->{ $id_field }
-        ;
+        ? { map { $_ => $row->{ $_ } } @$id_field }
+        : $row->{ $id_field };
 }
 
 sub create_p {
@@ -177,26 +180,29 @@ sub create_p {
     $params = $self->normalize( $coll, $params );
     my $id_field = $self->id_field( $coll );
     return $self->driver->db->insert_p( $coll, $params, { returning => $id_field } )
-        ->then( sub {
+        ->then(
+        sub {
             my $row = shift->hash;
             return ref $id_field eq 'ARRAY'
-                ? { map { $_ => $row->{$_} } @$id_field }
-                : $row->{ $id_field }
-                ;
-        } );
+                ? { map { $_ => $row->{ $_ } } @$id_field }
+                : $row->{ $id_field };
+        }
+        );
 }
 
 sub column_info {
     my ( $self, $table ) = @_;
-    my $columns = $self->dbh->column_info( @{$table}{qw( TABLE_CAT TABLE_SCHEM TABLE_NAME )}, '%' )->fetchall_arrayref({});
+    my $columns = $self->dbh->column_info(
+        @{ $table }{ qw( TABLE_CAT TABLE_SCHEM TABLE_NAME ) }, '%' )
+        ->fetchall_arrayref( {} );
     for my $c ( @$columns ) {
-        if ( $c->{pg_enum_values} ) {
-            $c->{ENUM} = $c->{pg_enum_values};
+        if ( $c->{ pg_enum_values } ) {
+            $c->{ ENUM } = $c->{ pg_enum_values };
         }
-        if ( $c->{COLUMN_DEF} && $c->{COLUMN_DEF} =~ /nextval/i ) {
-            $c->{AUTO_INCREMENT} = 1;
+        if ( $c->{ COLUMN_DEF } && $c->{ COLUMN_DEF } =~ /nextval/i ) {
+            $c->{ AUTO_INCREMENT } = 1;
         }
-        $c->{COLUMN_DEF} = $self->fixup_default( $c->{COLUMN_DEF} );
+        $c->{ COLUMN_DEF } = $self->fixup_default( $c->{ COLUMN_DEF } );
     }
     return $columns;
 }

@@ -30,14 +30,14 @@ use Mojo::Promise;
 
 sub _call_with_promise {
     my ( $self, $method, @args ) = @_;
-    my @return = $self->$method( @args );
+    my @return  = $self->$method( @args );
     my $promise = Mojo::Promise->new;
     $promise->resolve( @return );
 }
 
-sub list_p { return _call_with_promise( shift, list => @_ ) }
-sub get_p { return _call_with_promise( shift, get => @_ ) }
-sub set_p { return _call_with_promise( shift, set => @_ ) }
+sub list_p   { return _call_with_promise( shift, list   => @_ ) }
+sub get_p    { return _call_with_promise( shift, get    => @_ ) }
+sub set_p    { return _call_with_promise( shift, set    => @_ ) }
 sub delete_p { return _call_with_promise( shift, delete => @_ ) }
 sub create_p { return _call_with_promise( shift, create => @_ ) }
 

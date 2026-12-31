@@ -35,10 +35,10 @@ Create a new model combining the given models.
 =cut
 
 sub new {
-  my ( $class, @models ) = @_;
-  my $self = $class->SUPER::new();
-  push @{$self->models}, @models;
-  return $self;
+    my ( $class, @models ) = @_;
+    my $self = $class->SUPER::new();
+    push @{ $self->models }, @models;
+    return $self;
 }
 
 =method schema
@@ -50,10 +50,10 @@ Get a schema object.
 =cut
 
 sub schema {
-  my ( $self, $name ) = @_;
-  for my $model ( $self->models->@* ) {
-    return $model->schema($name) || next;
-  }
+    my ( $self, $name ) = @_;
+    for my $model ( $self->models->@* ) {
+        return $model->schema( $name ) || next;
+    }
 }
 
 =method json_schema
@@ -63,15 +63,17 @@ Get the JSON Schema for every attached schema from each model.
 =cut
 
 sub json_schema {
-  my ( $self ) = @_;
-  my %json_schema;
-  for my $model ( $self->models->@* ) {
-    my %model_schema = $model->json_schema->%*;
-    for my $schema_name ( keys %model_schema ) {
-      $json_schema{ $schema_name } = Yancy::Model::_merge_schema( $json_schema{ $schema_name } // {}, $model_schema{ $schema_name });
+    my ( $self ) = @_;
+    my %json_schema;
+    for my $model ( $self->models->@* ) {
+        my %model_schema = $model->json_schema->%*;
+        for my $schema_name ( keys %model_schema ) {
+            $json_schema{ $schema_name } =
+                Yancy::Model::_merge_schema( $json_schema{ $schema_name } // {},
+                $model_schema{ $schema_name } );
+        }
     }
-  }
-  return \%json_schema;
+    return \%json_schema;
 }
 
 =method schema_names
@@ -81,9 +83,9 @@ Get a list of all the schema names.
 =cut
 
 sub schema_names {
-  my ( $self ) = @_;
-  my $json_schema = $self->json_schema;
-  return grep { !$json_schema->{$_}{'x-ignore'} } keys %$json_schema;
+    my ( $self ) = @_;
+    my $json_schema = $self->json_schema;
+    return grep { !$json_schema->{ $_ }{ 'x-ignore' } } keys %$json_schema;
 }
 
 1;

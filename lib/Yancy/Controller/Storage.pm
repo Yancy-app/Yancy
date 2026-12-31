@@ -19,12 +19,18 @@ L<Yancy::Storage>, L<Yancy::Plugin::Storage>
 
 use Mojo::Base 'Mojolicious::Controller', -signatures;
 
-sub _invalid_id($c, $id) {
-  return $c->render( status => 400, json => { errors => [ { message => qq{Invalid storage ID "$id"} } ] } );
+sub _invalid_id( $c, $id ) {
+    return $c->render(
+        status => 400,
+        json   => { errors => [ { message => qq{Invalid storage ID "$id"} } ] }
+    );
 }
 
-sub _storage($c) {
-  return $c->stash('storage') || $c->can('storage')->($c) || die "No storage?";
+sub _storage( $c ) {
+    return
+           $c->stash( 'storage' )
+        || $c->can( 'storage' )->( $c )
+        || die "No storage?";
 }
 
 =method get
@@ -32,11 +38,11 @@ sub _storage($c) {
 =cut
 
 sub get( $c ) {
-  my $storage = $c->_storage;
-  my $id = $c->param('id');
-  return $c->reply->not_found unless $storage->valid_id($id);
-  my $asset = $storage->get($id) or return $c->reply->not_found;
-  return $c->reply->asset($asset);
+    my $storage = $c->_storage;
+    my $id      = $c->param( 'id' );
+    return $c->reply->not_found unless $storage->valid_id( $id );
+    my $asset = $storage->get( $id ) or return $c->reply->not_found;
+    return $c->reply->asset( $asset );
 }
 
 =method put
@@ -44,15 +50,15 @@ sub get( $c ) {
 =cut
 
 sub put( $c ) {
-  my $storage = $c->_storage;
-  my $id = $c->param('id');
-  return $c->_invalid_id($id) unless $storage->valid_id($id);
-  $storage->put( $id, $c->req->body );
-  return $c->render(
-    json => {
-      id => $id,
-    }
-  );
+    my $storage = $c->_storage;
+    my $id      = $c->param( 'id' );
+    return $c->_invalid_id( $id ) unless $storage->valid_id( $id );
+    $storage->put( $id, $c->req->body );
+    return $c->render(
+        json => {
+            id => $id,
+        }
+    );
 }
 
 =method post
@@ -60,27 +66,30 @@ sub put( $c ) {
 =cut
 
 sub post( $c ) {
-  my $storage = $c->_storage;
-  my $prefix = $c->param('prefix');
-  my @uploads;
-  for my $upload ( @{ $c->req->uploads } ) {
-    # Browsers may send a full client path, so only keep the file name
-    my ( $name ) = $upload->filename =~ m{([^/\\]*)$};
-    my $id = $prefix ? join( '/', $prefix, $name ) : $name;
-    return $c->_invalid_id($id) unless $storage->valid_id($id);
-    push @uploads, [ $id, $upload ];
-  }
-  if (!@uploads) {
-    return $c->render( status => 400, json => {error => 'no uploads'} );
-  }
-  for my $item ( @uploads ) {
-    my ( $id, $upload ) = @$item;
-    $c->log->info("Uploading file $id");
-    $storage->put( $id, $upload->asset );
-  }
-  return $c->render(
-    json => [ map +{ id => $_->[0] }, @uploads ],
-  );
+    my $storage = $c->_storage;
+    my $prefix  = $c->param( 'prefix' );
+    my @uploads;
+    for my $upload ( @{ $c->req->uploads } ) {
+        # Browsers may send a full client path, so only keep the file name
+        my ( $name ) = $upload->filename =~ m{([^/\\]*)$};
+        my $id = $prefix ? join( '/', $prefix, $name ) : $name;
+        return $c->_invalid_id( $id ) unless $storage->valid_id( $id );
+        push @uploads, [ $id, $upload ];
+    }
+    if ( !@uploads ) {
+        return $c->render(
+            status => 400,
+            json   => { error => 'no uploads' }
+        );
+    }
+    for my $item ( @uploads ) {
+        my ( $id, $upload ) = @$item;
+        $c->log->info( "Uploading file $id" );
+        $storage->put( $id, $upload->asset );
+    }
+    return $c->render(
+        json => [ map +{ id => $_->[ 0 ] }, @uploads ],
+    );
 }
 
 =method delete
@@ -88,11 +97,11 @@ sub post( $c ) {
 =cut
 
 sub delete( $c ) {
-  my $storage = $c->_storage;
-  my $id = $c->param('id');
-  return $c->_invalid_id($id) unless $storage->valid_id($id);
-  $storage->delete($id);
-  return $c->rendered(201);
+    my $storage = $c->_storage;
+    my $id      = $c->param( 'id' );
+    return $c->_invalid_id( $id ) unless $storage->valid_id( $id );
+    $storage->delete( $id );
+    return $c->rendered( 201 );
 }
 
 =method list
@@ -100,9 +109,9 @@ sub delete( $c ) {
 =cut
 
 sub list( $c ) {
-  return $c->render(json => [
-    map +{ id => $_ }, $c->_storage->list($c->param('prefix'))->@*
-  ]);
+    return $c->render(
+        json => [ map +{ id => $_ }, $c->_storage->list( $c->param( 'prefix' ) )->@* ]
+    );
 }
 
 1;

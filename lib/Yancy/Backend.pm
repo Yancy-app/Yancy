@@ -40,8 +40,8 @@ for data sources which are synchronous-only.
 
 use Mojo::Base '-base';
 use Scalar::Util qw( blessed );
-use Yancy::Util qw( is_type is_format );
-use Mojo::JSON qw( encode_json );
+use Yancy::Util  qw( is_type is_format );
+use Mojo::JSON   qw( encode_json );
 
 has schema => sub { {} };
 
@@ -283,18 +283,19 @@ By default, backends will ignore tables used by:
 =cut
 
 our %IGNORE_TABLE = (
-    mojo_migrations => 1,
-    minion_jobs => 1,
-    minion_workers => 1,
-    minion_locks => 1,
-    minion_workers_inbox => 1,
-    minion_jobs_depends => 1,
-    mojo_pubsub_subscribe => 1,
-    mojo_pubsub_notify => 1,
+    mojo_migrations            => 1,
+    minion_jobs                => 1,
+    minion_workers             => 1,
+    minion_locks               => 1,
+    minion_workers_inbox       => 1,
+    minion_jobs_depends        => 1,
+    mojo_pubsub_subscribe      => 1,
+    mojo_pubsub_notify         => 1,
     dbix_class_schema_versions => 1,
 );
+
 sub ignore_table {
-    return $IGNORE_TABLE{ $_[1] } // 0;
+    return $IGNORE_TABLE{ $_[ 1 ] } // 0;
 }
 
 =head2 normalize
@@ -307,17 +308,15 @@ sub normalize {
     my ( $self, $schema_name, $data ) = @_;
     return undef if !$data;
     my $schema = $self->schema->{ $schema_name };
-    my %props = %{ $schema->{properties} };
+    my %props  = %{ $schema->{ properties } };
     my %replace;
     for my $key ( keys %$data ) {
         next if !defined $data->{ $key }; # leave nulls alone
         my $prop = $props{ $key } || next;
-        my ( $type, $format ) = @{ $prop }{qw( type format )};
+        my ( $type, $format ) = @{ $prop }{ qw( type format ) };
         if ( is_type( $type, 'boolean' ) ) {
             # Boolean: true (1, "true"), false (0, "false")
-            $replace{ $key }
-                = $data->{ $key } && $data->{ $key } !~ /^false$/i
-                ? 1 : 0;
+            $replace{ $key } = $data->{ $key } && $data->{ $key } !~ /^false$/i ? 1 : 0;
         }
         elsif ( is_type( $type, 'string' ) && is_format( $format, 'date-time' ) ) {
             if ( !$data->{ $key } ) {

@@ -44,11 +44,11 @@ L<Yancy::Guides::Model>
 
 use Mojo::Base -base, -signatures;
 use Scalar::Util qw( blessed );
-use Mojo::Util qw( camelize decamelize );
+use Mojo::Util   qw( camelize decamelize );
 use Mojo::Loader qw( load_class data_section );
 use Mojo::Log;
 use Yancy::Util qw( load_backend );
-use Storable qw( dclone );
+use Storable    qw( dclone );
 
 =attr backend
 
@@ -64,7 +64,7 @@ An array of namespaces to find Schema and Item classes. Defaults to C<[ 'Yancy::
 
 =cut
 
-has namespaces => sub { [qw( Yancy::Model )] };
+has namespaces => sub { [ qw( Yancy::Model ) ] };
 
 =attr log
 
@@ -74,9 +74,9 @@ A L<Mojo::Log> object to log messages to.
 
 has log => sub { Mojo::Log->new };
 
-has _schema => sub { {} };
+has _schema        => sub { {} };
 has _config_schema => sub { {} };
-has _auto_read => 1;
+has _auto_read     => 1;
 
 =method new
 
@@ -97,11 +97,11 @@ L<Yancy::Guides::Schema/Documenting Your Schema> for more information.
 
 sub new {
     my ( $class, @args ) = @_;
-    my %args = @args == 1 ? %{ $args[0] } : @args;
-    die "backend is required" unless $args{backend};
-    $args{backend} = load_backend($args{backend});
-    my $conf = $args{_config_schema} = delete $args{schema} if $args{schema};
-    my $self = $class->SUPER::new(\%args);
+    my %args = @args == 1 ? %{ $args[ 0 ] } : @args;
+    die "backend is required" unless $args{ backend };
+    $args{ backend } = load_backend( $args{ backend } );
+    my $conf = $args{ _config_schema } = delete $args{ schema } if $args{ schema };
+    my $self = $class->SUPER::new( \%args );
     $self->read_schema;
     return $self;
 }
@@ -166,7 +166,7 @@ Read the schema from the L</backend>.
 =cut
 
 sub read_schema {
-    my ( $self ) = @_;
+    my ( $self )    = @_;
     my $conf_schema = $self->_config_schema;
     my $read_schema = $self->backend->read_schema;
 
@@ -174,7 +174,8 @@ sub read_schema {
         # ; use Data::Dumper;
         # ; say "Creating schema $name";
         # ; say Dumper $read_schema->{$name};
-        my $full_schema = _merge_schema( $conf_schema->{ $name } // {}, $read_schema->{ $name } // {} );
+        my $full_schema = _merge_schema( $conf_schema->{ $name } // {},
+            $read_schema->{ $name } // {} );
         $conf_schema->{ $name } = $full_schema;
     }
     return $self;
@@ -189,21 +190,25 @@ Get a schema object.
 =cut
 
 sub schema {
-  my ( $self, $name ) = @_;
+    my ( $self, $name ) = @_;
 
-  # If we have this schema object already, return it
-  if ( my $schema = $self->_schema->{ $name } ) {
-    return $schema;
-  }
-  # If we have this schema in our json schema, make a schema object and return
-  # it.
-  my $conf = $self->_config_schema->{ $name };
-  if ( $conf && !$conf->{'x-ignore'} ) {
-    # ; use Data::Dumper;
-    # ; print STDERR 'Getting schema ' . $name . ': ' . Dumper($conf) . "\n";
-    my $class = $self->find_class( Schema => $name );
-    return $self->_schema->{$name} = $class->new( model => $self, name => $name, json_schema => $conf );
-  }
+    # If we have this schema object already, return it
+    if ( my $schema = $self->_schema->{ $name } ) {
+        return $schema;
+    }
+    # If we have this schema in our json schema, make a schema object and return
+    # it.
+    my $conf = $self->_config_schema->{ $name };
+    if ( $conf && !$conf->{ 'x-ignore' } ) {
+        # ; use Data::Dumper;
+        # ; print STDERR 'Getting schema ' . $name . ': ' . Dumper($conf) . "\n";
+        my $class = $self->find_class( Schema => $name );
+        return $self->_schema->{ $name } = $class->new(
+            model       => $self,
+            name        => $name,
+            json_schema => $conf
+        );
+    }
 }
 
 =method json_schema
@@ -213,13 +218,11 @@ Get the JSON Schema for every attached schema.
 =cut
 
 sub json_schema {
-  my ( $self, @names ) = @_;
-  if ( !@names ) {
-    @names = $self->schema_names;
-  }
-  return {
-    map { $_ => $self->schema( $_ )->json_schema } @names
-  };
+    my ( $self, @names ) = @_;
+    if ( !@names ) {
+        @names = $self->schema_names;
+    }
+    return { map { $_ => $self->schema( $_ )->json_schema } @names };
 }
 
 =method schema_names
@@ -229,9 +232,10 @@ Get a list of all the schema names.
 =cut
 
 sub schema_names {
-    my ( $self ) = @_;
-    my $conf = $self->_config_schema;
-    my %all_schemas = map { $_ => 1 } grep !$conf->{$_}{'x-ignore'}, keys %$conf, keys %{ $self->_schema };
+    my ( $self )    = @_;
+    my $conf        = $self->_config_schema;
+    my %all_schemas = map { $_ => 1 } grep !$conf->{ $_ }{ 'x-ignore' },
+        keys %$conf, keys %{ $self->_schema };
     return keys %all_schemas;
 }
 
@@ -243,10 +247,10 @@ sub _merge_schema {
     # ; use Data::Dumper;
     # ; say "Split schema " . Dumper( $left ) . Dumper( $right );
     my $keep = dclone $left;
-    if ( my $right_props = $right->{properties} ) {
-        my $keep_props = $keep->{properties} ||= {};
+    if ( my $right_props = $right->{ properties } ) {
+        my $keep_props = $keep->{ properties } ||= {};
         for my $p ( keys %{ $right_props } ) {
-            my $keep_prop = $keep_props->{ $p } ||= {};
+            my $keep_prop  = $keep_props->{ $p } ||= {};
             my $right_prop = $right_props->{ $p };
             for my $k ( keys %$right_prop ) {
                 $keep_prop->{ $k } ||= $right_prop->{ $k };
@@ -263,19 +267,21 @@ sub _merge_schema {
 }
 
 sub migrate( $self, $package ) {
-  # Perform migrations for our backend
-  # backend class minus Yancy::Backend::, lower-case.
-  my ($ext) = blessed($self->backend) =~ s{Yancy::Backend::(\w+)}{\L$1}r;
-  # try to find migrations.<key>
-  if (my $migrations = data_section( $package, "migrations.$ext")) {
-    # decamelize package for migration name
-    $self->backend->driver->migrations->name(decamelize($package))->from_string($migrations)->migrate();
-  }
+    # Perform migrations for our backend
+    # backend class minus Yancy::Backend::, lower-case.
+    my ( $ext ) = blessed( $self->backend ) =~ s{Yancy::Backend::(\w+)}{\L$1}r;
+    # try to find migrations.<key>
+    if ( my $migrations = data_section( $package, "migrations.$ext" ) ) {
+        # decamelize package for migration name
+        $self->backend->driver->migrations->name( decamelize( $package ) )
+            ->from_string( $migrations )
+            ->migrate();
+    }
 
-  # Now that we have our database tables, we need to re-read the schema...
-  $self->read_schema;
+    # Now that we have our database tables, we need to re-read the schema...
+    $self->read_schema;
 
-  return;
+    return;
 }
 
 1;

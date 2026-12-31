@@ -109,10 +109,12 @@ L<Mojo::mysql>, L<Yancy>
 
 use Mojo::Base 'Yancy::Backend::MojoDB';
 use Scalar::Util qw( blessed );
-use Yancy::Util qw( is_type is_format );
+use Yancy::Util  qw( is_type is_format );
+
 BEGIN {
     eval { require Mojo::mysql; Mojo::mysql->VERSION( 1.05 ); 1 }
-        or die "Could not load Mysql backend: Mojo::mysql version 1.05 or higher required\n";
+        or die
+        "Could not load Mysql backend: Mojo::mysql version 1.05 or higher required\n";
 }
 
 sub new {
@@ -125,24 +127,24 @@ sub new {
     elsif ( ref $driver eq 'HASH' ) {
         return $class->SUPER::new( Mojo::mysql->new( $driver ), $schema );
     }
-    my $found = (my $connect = $driver) =~ s{^.*?:}{};
-    return $class->SUPER::new(
-        Mojo::mysql->new( $found ? "mysql:$connect" : () ),
-        $schema,
-    );
+    my $found = ( my $connect = $driver ) =~ s{^.*?:}{};
+    return $class->SUPER::new( Mojo::mysql->new( $found ? "mysql:$connect" : () ),
+        $schema, );
 }
 
 sub table_info {
     my ( $self ) = @_;
-    my $dbh = $self->dbh;
-    my $schema = $self->driver->db->query( 'SELECT database()' )->array->[0];
-    return $dbh->table_info( undef, $schema, '%', undef )->fetchall_arrayref({});
+    my $dbh      = $self->dbh;
+    my $schema   = $self->driver->db->query( 'SELECT database()' )->array->[ 0 ];
+    return $dbh->table_info( undef, $schema, '%', undef )->fetchall_arrayref( {} );
 }
 
 sub fixup_default {
     my ( $self, $value ) = @_;
     return undef if !defined $value;
-    return "now" if $value =~ /^(?:NOW|(?:CUR(?:RENT_)?|LOCAL|UTC_)(?:DATE|TIME(?:STAMP)?))(?:\(\))?/i;
+    return "now"
+        if $value =~
+        /^(?:NOW|(?:CUR(?:RENT_)?|LOCAL|UTC_)(?:DATE|TIME(?:STAMP)?))(?:\(\))?/i;
     $value;
 }
 
@@ -150,12 +152,12 @@ sub normalize {
     my ( $self, $schema_name, $data ) = @_;
     $data = $self->SUPER::normalize( $schema_name, $data ) || return undef;
     my $schema = $self->schema->{ $schema_name };
-    my %props = %{ $schema->{properties} };
+    my %props  = %{ $schema->{ properties } };
     my %replace;
     for my $key ( keys %$data ) {
         next if !defined $data->{ $key }; # leave nulls alone
         my $prop = $props{ $key } || next;
-        my ( $type, $format ) = @{ $prop }{qw( type format )};
+        my ( $type, $format ) = @{ $prop }{ qw( type format ) };
         if ( is_type( $type, 'string' ) && is_format( $format, 'date-time' ) ) {
             if ( !$data->{ $key } ) {
                 $replace{ $key } = undef;
@@ -170,15 +172,17 @@ sub normalize {
 
 sub column_info {
     my ( $self, $table ) = @_;
-    my $columns = $self->dbh->column_info( @{$table}{qw( TABLE_CAT TABLE_SCHEM TABLE_NAME )}, '%' )->fetchall_arrayref({});
+    my $columns = $self->dbh->column_info(
+        @{ $table }{ qw( TABLE_CAT TABLE_SCHEM TABLE_NAME ) }, '%' )
+        ->fetchall_arrayref( {} );
     for my $c ( @$columns ) {
-        if ( $c->{mysql_values} ) {
-            $c->{ENUM} = $c->{mysql_values};
+        if ( $c->{ mysql_values } ) {
+            $c->{ ENUM } = $c->{ mysql_values };
         }
-        if ( $c->{mysql_is_auto_increment} ) {
-            $c->{AUTO_INCREMENT} = 1;
+        if ( $c->{ mysql_is_auto_increment } ) {
+            $c->{ AUTO_INCREMENT } = 1;
         }
-        $c->{COLUMN_DEF} = $self->fixup_default( $c->{COLUMN_DEF} );
+        $c->{ COLUMN_DEF } = $self->fixup_default( $c->{ COLUMN_DEF } );
     }
     return $columns;
 }

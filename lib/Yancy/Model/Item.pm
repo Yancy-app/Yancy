@@ -26,7 +26,7 @@ L<Yancy::Guides::Model>
 
 use Mojo::Base -base;
 use overload
-    '%{}' => \&_hashref,
+    '%{}'    => \&_hashref,
     fallback => 1;
 
 sub _hashref {
@@ -34,14 +34,14 @@ sub _hashref {
     # If we're not being called by ourselves or one of our superclasses,
     # we want to pretend we're a hashref of plain data.
     if ( !$self->isa( scalar caller ) ) {
-        return $self->{data};
+        return $self->{ data };
     }
     return $self;
 }
 
 sub TO_JSON {
     my ( $self ) = @_;
-    return $self->{data};
+    return $self->{ data };
 }
 
 =attr schema
@@ -77,9 +77,9 @@ The ID field for the item. Returns a string or a hash-reference (for composite k
 sub id {
     my ( $self ) = @_;
     my $id_field = $self->schema->id_field;
-    my $data = $self->data;
+    my $data     = $self->data;
     if ( ref $id_field eq 'ARRAY' ) {
-        return { map { $_ => $data->{$_} } @$id_field };
+        return { map { $_ => $data->{ $_ } } @$id_field };
     }
     return $data->{ $id_field };
 }

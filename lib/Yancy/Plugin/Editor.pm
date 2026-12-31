@@ -54,52 +54,128 @@ L<Yancy::Guides::Schema>, L<Mojolicious::Plugin::Yancy>, L<Yancy>
 
 use Mojo::Base 'Mojolicious::Plugin', -signatures;
 use Scalar::Util qw( blessed );
-use Mojo::JSON qw( to_json );
-use Mojo::File qw( path );
+use Mojo::JSON   qw( to_json );
+use Mojo::File   qw( path );
 
-sub register($self, $app, $config) {
-    $config->{title} //= 'Yancy';
-    $config->{return_label} //= 'Back to Application';
+sub register( $self, $app, $config ) {
+    $config->{ title }        //= 'Yancy';
+    $config->{ return_label } //= 'Back to Application';
 
-    my $model = $config->{model};
-    my $storage = $config->{storage};
+    my $model   = $config->{ model };
+    my $storage = $config->{ storage };
 
-    my $route = blessed $config->{route} ? $config->{route} : $app->routes->any( $config->{route} // '/yancy' );
+    my $route =
+        blessed $config->{ route }
+        ? $config->{ route }
+        : $app->routes->any( $config->{ route } // '/yancy' );
     $route->to(
-      return_to => $config->{return_to} // '/',
-      namespace => 'Yancy::Controller',
+        return_to => $config->{ return_to } // '/',
+        namespace => 'Yancy::Controller',
     );
 
-    push @{$app->renderer->paths}, path(__FILE__)->dirname->sibling('Editor', 'templates');
-    push @{$app->static->paths}, path(__FILE__)->dirname->sibling('Editor', 'dist');
+    push @{ $app->renderer->paths },
+        path( __FILE__ )->dirname->sibling( 'Editor', 'templates' );
+    push @{ $app->static->paths },
+        path( __FILE__ )->dirname->sibling( 'Editor', 'dist' );
     push $app->routes->namespaces->@*, 'Yancy::Controller';
 
     # Routes to edit things in the model
-    $route->get( '/api' => { hidden => 1, format => 'json' }, sub($c) {
-      $c->render( json => $model->json_schema );
-    });
-    $route->get( '/api/:schema' => { hidden => 1, controller => 'model', action => 'list', model => $model, format => 'json' });
-    $route->post( '/api/:schema' => { hidden => 1, controller => 'model', action => 'set', model => $model, format => 'json' });
-    $route->get( '/api/:schema/*id' => { hidden => 1, controller => 'model', action => 'get', model => $model, format => 'json' });
-    $route->any( ['POST', 'PUT'] => '/api/:schema/*id' => { hidden => 1, controller => 'model', action => 'set', model => $model, format => 'json' });
-    $route->any( ['DELETE'] => '/api/:schema/*id' => { hidden => 1, controller => 'model', action => 'delete', model => $model, format => 'json' });
+    $route->get(
+        '/api' => {
+            hidden => 1,
+            format => 'json'
+        },
+        sub( $c ) {
+            $c->render( json => $model->json_schema );
+        }
+    );
+    $route->get(
+        '/api/:schema' => {
+            hidden     => 1,
+            controller => 'model',
+            action     => 'list',
+            model      => $model,
+            format     => 'json'
+        }
+    );
+    $route->post(
+        '/api/:schema' => {
+            hidden     => 1,
+            controller => 'model',
+            action     => 'set',
+            model      => $model,
+            format     => 'json'
+        }
+    );
+    $route->get(
+        '/api/:schema/*id' => {
+            hidden     => 1,
+            controller => 'model',
+            action     => 'get',
+            model      => $model,
+            format     => 'json'
+        }
+    );
+    $route->any(
+        [ 'POST', 'PUT' ] => '/api/:schema/*id' => {
+            hidden     => 1,
+            controller => 'model',
+            action     => 'set',
+            model      => $model,
+            format     => 'json'
+        }
+    );
+    $route->any(
+        [ 'DELETE' ] => '/api/:schema/*id' => {
+            hidden     => 1,
+            controller => 'model',
+            action     => 'delete',
+            model      => $model,
+            format     => 'json'
+        }
+    );
 
     # Routes to edit things in the storage
-    $route->get( '/storage/*id', { hidden => 1, storage => $storage } )->to( 'storage#get' );
-    $route->get( '/storage', { hidden => 1, storage => $storage } )->to( 'storage#list' );
-    $route->put( '/storage/*id', { hidden => 1, storage => $storage } )->to( 'storage#put' );
-    $route->post( '/storage/*prefix', { hidden => 1, storage => $storage, prefix => '' })->to( 'storage#post' );
-    $route->any( ['DELETE'] => '/storage/*id', { hidden => 1, storage => $storage } )->to( 'storage#delete' );
+    $route->get( '/storage/*id', { hidden => 1, storage => $storage } )
+        ->to( 'storage#get' );
+    $route->get( '/storage', { hidden => 1, storage => $storage } )
+        ->to( 'storage#list' );
+    $route->put( '/storage/*id', { hidden => 1, storage => $storage } )
+        ->to( 'storage#put' );
+    $route->post(
+        '/storage/*prefix',
+        {
+            hidden  => 1,
+            storage => $storage,
+            prefix  => ''
+        }
+    )->to( 'storage#post' );
+    $route->any(
+        [ 'DELETE' ] => '/storage/*id',
+        {
+            hidden  => 1,
+            storage => $storage
+        }
+    )->to( 'storage#delete' );
 
     # Route(s) to view the editor
-    my $base = $route->render({});
-    $route->get( '/*rest', { rest => '', hidden => 1, base => $base, template => 'yancy/editor' }, sub($c) {
-      if (!$c->stash('rest') && !$c->req->url->path->trailing_slash) {
-        $c->res->code(308);
-        return $c->redirect_to($c->req->url->path->trailing_slash(1));
-      }
-      $c->render();
-    });
+    my $base = $route->render( {} );
+    $route->get(
+        '/*rest',
+        {
+            rest     => '',
+            hidden   => 1,
+            base     => $base,
+            template => 'yancy/editor'
+        },
+        sub( $c ) {
+            if ( !$c->stash( 'rest' ) && !$c->req->url->path->trailing_slash ) {
+                $c->res->code( 308 );
+                return $c->redirect_to( $c->req->url->path->trailing_slash( 1 ) );
+            }
+            $c->render();
+        }
+    );
 
     return;
 }

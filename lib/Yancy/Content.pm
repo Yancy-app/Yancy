@@ -1,9 +1,9 @@
 package Yancy::Content;
 use Mojo::Base 'Yancy::Model', -signatures;
 use Scalar::Util qw( blessed );
-use Mojo::JSON qw( true false );
+use Mojo::JSON   qw( true false );
 use Mojo::Loader qw( data_section );
-use Mojo::Util qw( decamelize );
+use Mojo::Util   qw( decamelize );
 
 =head1 DESCRIPTION
 
@@ -16,26 +16,28 @@ a content _editor_. That is provided elsewhere by L<Yancy::Plugin::Editor>.
 # be able to use and/or override. This is probably the safest idea, but it
 # wasn't what I was originally envisioning: Any template could be edited.
 
-has templates => sub {[]};
-has layouts => sub {[]};
+has templates => sub { [] };
+has layouts   => sub { [] };
 
-sub new($class, @args) {
-  my $self = $class->SUPER::new(@args);
-  unshift @{$self->namespaces}, 'Yancy::Content';
+sub new( $class, @args ) {
+    my $self = $class->SUPER::new( @args );
+    unshift @{ $self->namespaces }, 'Yancy::Content';
 
-  # Perform migrations for our backend
-  # backend class minus Yancy::Backend::, lower-case.
-  my ($ext) = blessed($self->backend) =~ s{Yancy::Backend::(\w+)}{\L$1}r;
-  # try to find migrations.<key>
-  if (my $migrations = data_section( __PACKAGE__, "migrations.$ext")) {
-    # decamelize $class for migration name
-    $self->backend->driver->migrations->name(decamelize(__PACKAGE__))->from_string($migrations)->migrate();
-  }
+    # Perform migrations for our backend
+    # backend class minus Yancy::Backend::, lower-case.
+    my ( $ext ) = blessed( $self->backend ) =~ s{Yancy::Backend::(\w+)}{\L$1}r;
+    # try to find migrations.<key>
+    if ( my $migrations = data_section( __PACKAGE__, "migrations.$ext" ) ) {
+        # decamelize $class for migration name
+        $self->backend->driver->migrations->name( decamelize( __PACKAGE__ ) )
+            ->from_string( $migrations )
+            ->migrate();
+    }
 
-  # Now that we have our database tables, we need to re-read the schema...
-  $self->read_schema;
+    # Now that we have our database tables, we need to re-read the schema...
+    $self->read_schema;
 
-  return $self;
+    return $self;
 }
 
 1;

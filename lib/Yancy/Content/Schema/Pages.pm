@@ -3,37 +3,37 @@ use Mojo::Base 'Yancy::Model::Schema', -signatures;
 use Mojo::JSON qw( true false );
 
 sub set( $self, $id, $data ) {
-  # If we are setting this in the database, it cannot possibly be an
-  # in-app route. In-app routes are created by Yancy::Content->new and
-  # bypass this model class.
-  $data->{in_app} = false;
-  # XXX: overrides cannot change method, name, or pattern
-  return $self->SUPER::set( $id, $data )
+    # If we are setting this in the database, it cannot possibly be an
+    # in-app route. In-app routes are created by Yancy::Content->new and
+    # bypass this model class.
+    $data->{ in_app } = false;
+    # XXX: overrides cannot change method, name, or pattern
+    return $self->SUPER::set( $id, $data );
 }
 
 sub delete( $self, $id ) {
-  # XXX: in_app routes cannot be deleted, only overridden
+    # XXX: in_app routes cannot be deleted, only overridden
 }
 
 sub json_schema( $self ) {
-  my $schema = $self->SUPER::json_schema;
-  $schema->{'x-list-columns'} = [qw( name pattern title )];
+    my $schema = $self->SUPER::json_schema;
+    $schema->{ 'x-list-columns' } = [ qw( name pattern title ) ];
 
-  # We only manipulate pages through special UIs, not the standard
-  # database UI
-  $schema->{'x-hidden'} = true;
+    # We only manipulate pages through special UIs, not the standard
+    # database UI
+    $schema->{ 'x-hidden' } = true;
 
-  # For now, hide the things that aren't useful/implemented yet
-  $schema->{properties}{method}{'x-hidden'} = 1;
-  $schema->{properties}{page_id}{'x-hidden'} = 1;
-  $schema->{properties}{params}{'x-hidden'} = 1;
-  $schema->{properties}{in_app}{'x-hidden'} = 1;
-  $schema->{properties}{schema}{'x-hidden'} = 1;
+    # For now, hide the things that aren't useful/implemented yet
+    $schema->{ properties }{ method }{ 'x-hidden' }  = 1;
+    $schema->{ properties }{ page_id }{ 'x-hidden' } = 1;
+    $schema->{ properties }{ params }{ 'x-hidden' }  = 1;
+    $schema->{ properties }{ in_app }{ 'x-hidden' }  = 1;
+    $schema->{ properties }{ schema }{ 'x-hidden' }  = 1;
 
-  # Get all the possible values for template/layout
-  $schema->{properties}{template}{enum} = $self->model->templates;
-  $schema->{properties}{layout}{enum} = $self->model->layouts;
+    # Get all the possible values for template/layout
+    $schema->{ properties }{ template }{ enum } = $self->model->templates;
+    $schema->{ properties }{ layout }{ enum }   = $self->model->layouts;
 
-  return $schema;
+    return $schema;
 }
 1;

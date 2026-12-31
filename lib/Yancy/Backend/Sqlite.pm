@@ -104,12 +104,15 @@ L<Mojo::SQLite>, L<Yancy>
 
 use Mojo::Base 'Yancy::Backend::MojoDB';
 use Text::Balanced qw( extract_bracketed );
-use Scalar::Util qw( blessed );
+use Scalar::Util   qw( blessed );
+
 BEGIN {
     eval { require DBD::SQLite; DBD::SQLite->VERSION( 1.56 ); 1 }
-        or die "Could not load SQLite backend: DBD::SQLite version 1.56 or higher required\n";
+        or die
+        "Could not load SQLite backend: DBD::SQLite version 1.56 or higher required\n";
     eval { require Mojo::SQLite; Mojo::SQLite->VERSION( 3.005 ); 1 }
-        or die "Could not load SQLite backend: Mojo::SQLite version 3.005 or higher required\n";
+        or die
+        "Could not load SQLite backend: Mojo::SQLite version 3.005 or higher required\n";
 }
 
 sub new {
@@ -126,11 +129,9 @@ sub new {
         }
         return $class->SUPER::new( $sqlite, $schema );
     }
-    my $found = (my $connect = $driver) =~ s{^.*?:}{};
-    return $class->SUPER::new(
-        Mojo::SQLite->new( $found ? "sqlite:$connect" : () ),
-        $schema,
-    );
+    my $found = ( my $connect = $driver ) =~ s{^.*?:}{};
+    return $class->SUPER::new( Mojo::SQLite->new( $found ? "sqlite:$connect" : () ),
+        $schema, );
 }
 
 sub ignore_table {
@@ -139,41 +140,46 @@ sub ignore_table {
 }
 
 my %DEFAULT2FIXUP = (
-    NULL => undef,
-    TRUE => 1,
-    FALSE => 0,
-    CURRENT_TIME => 'now',
-    CURRENT_DATE => 'now',
+    NULL              => undef,
+    TRUE              => 1,
+    FALSE             => 0,
+    CURRENT_TIME      => 'now',
+    CURRENT_DATE      => 'now',
     CURRENT_TIMESTAMP => 'now',
 );
+
 sub fixup_default {
     my ( $self, $value ) = @_;
-    return undef if !defined $value;
+    return undef                    if !defined $value;
     return $DEFAULT2FIXUP{ $value } if exists $DEFAULT2FIXUP{ $value };
-    $self->driver->db->query( 'SELECT ' . $value )->array->[0];
+    $self->driver->db->query( 'SELECT ' . $value )->array->[ 0 ];
 }
 
 sub table_info {
     my ( $self ) = @_;
     my $dbh = $self->dbh;
-    my $tables = $dbh->table_info( undef, undef, '%', undef )->fetchall_arrayref({});
-    return [ grep { $_->{TABLE_NAME} !~ /^sqlite_/ } @$tables ];
+    my $tables =
+        $dbh->table_info( undef, undef, '%', undef )->fetchall_arrayref( {} );
+    return [ grep { $_->{ TABLE_NAME } !~ /^sqlite_/ } @$tables ];
 }
 
 sub column_info {
     my ( $self, $table ) = @_;
     my $row = $self->driver->db->query(
         q{SELECT sql FROM SQLITE_MASTER WHERE type='table' and name = ?},
-        $table->{TABLE_NAME},
-    )->array || return [];
-    my $sql = $row->[0];
+        $table->{ TABLE_NAME },
+        )->array
+        || return [];
+    my $sql = $row->[ 0 ];
     #; say "$table: $sql";
-    my $columns = $self->dbh->column_info( @{$table}{qw( TABLE_CAT TABLE_SCHEM TABLE_NAME )}, '%' )->fetchall_arrayref({});
+    my $columns = $self->dbh->column_info(
+        @{ $table }{ qw( TABLE_CAT TABLE_SCHEM TABLE_NAME ) }, '%' )
+        ->fetchall_arrayref( {} );
     # ; use Data::Dumper;
     # ; say Dumper $columns;
     for my $c ( @$columns ) {
-        my $col_name = $c->{COLUMN_NAME};
-        $c->{AUTO_INCREMENT} = 1 if $sql =~ /\b${col_name}\s+[^,\)]+AUTOINCREMENT/i;
+        my $col_name = $c->{ COLUMN_NAME };
+        $c->{ AUTO_INCREMENT } = 1 if $sql =~ /\b${col_name}\s+[^,\)]+AUTOINCREMENT/i;
         if ( $sql =~ /\b${col_name}[^,\)]+CHECK\s*(.+)\)\s*$/si ) {
             # Column has a check constraint, see if it's an enum-like
             my $check = $1;
@@ -184,10 +190,10 @@ sub column_info {
                 $constraint =~ s/\s*$//;
                 my @values = split ',', substr $constraint, 1, -1;
                 s/^\s*'|'\s*$//g for @values;
-                $c->{ENUM} = \@values;
+                $c->{ ENUM } = \@values;
             }
         }
-        $c->{COLUMN_DEF} = $self->fixup_default( $c->{COLUMN_DEF} );
+        $c->{ COLUMN_DEF } = $self->fixup_default( $c->{ COLUMN_DEF } );
     }
     # ; use Data::Dumper;
     # ; say Dumper $columns;

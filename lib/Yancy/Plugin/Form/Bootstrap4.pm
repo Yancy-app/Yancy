@@ -81,21 +81,22 @@ use Mojo::Base 'Yancy::Plugin::Form';
 sub register {
     my ( $self, $app, $conf ) = @_;
     $self->SUPER::register( $app, $conf );
-    push @{$app->renderer->classes}, __PACKAGE__;
+    push @{ $app->renderer->classes }, __PACKAGE__;
 }
 
 sub input {
     my ( $self, $c, %opt ) = @_;
 
-    die "input name is required" unless $opt{name};
-    $opt{value} //= $c->req->param( $opt{name} );
+    die "input name is required" unless $opt{ name };
+    $opt{ value } //= $c->req->param( $opt{ name } );
 
     my %attr;
     my $template = 'input';
-    my $type = !$opt{type} ? 'string'
-             : ref $opt{type} eq 'ARRAY' ? $opt{type}[0]
-             : $opt{type};
-    my $format = delete $opt{format} // '';
+    my $type =
+          !$opt{ type }               ? 'string'
+        : ref $opt{ type } eq 'ARRAY' ? $opt{ type }[ 0 ]
+        :                               $opt{ type };
+    my $format = delete $opt{ format } // '';
 
     if ( $opt{ enum } ) {
         $template = 'select';
@@ -104,7 +105,7 @@ sub input {
         $template = 'yesno';
     }
     elsif ( $type eq 'integer' || $type eq 'number' ) {
-        $attr{ type } = 'number';
+        $attr{ type }      = 'number';
         $attr{ inputmode } = 'decimal';
         if ( $type eq 'integer' ) {
             # Enable numeric input mode on iOS with pattern attribute
@@ -144,7 +145,7 @@ sub input {
     my $path = join '/', qw( yancy form bootstrap4 ), $template;
     my $html = $c->render_to_string(
         template => $path,
-        input => { %opt, %attr },
+        input    => { %opt, %attr },
     );
 
     # ; say $html;
@@ -155,34 +156,37 @@ sub input {
 sub input_for {
     my ( $self, $c, $coll, $prop, %opt ) = @_;
     my $schema = $c->yancy->model->schema( $coll )->json_schema;
-    my $required = exists $opt{required} ? $opt{required} : !!grep { $_ eq $prop } @{ $schema->{required} // [] };
+    my $required =
+        exists $opt{ required } ? $opt{ required } : !!grep { $_ eq $prop }
+        @{ $schema->{ required } // [] };
 
-    my $field = $schema->{properties}{ $prop };
-    my $input = $self->input( $c,
+    my $field = $schema->{ properties }{ $prop };
+    my $input = $self->input(
+        $c,
         %$field,
-        ( type => $opt{type} )x!!exists $opt{type},
-        ( enum => $opt{enum} )x!!exists $opt{enum},
-        ( format => $opt{format} )x!!exists $opt{format},
-        ( enum_labels => $opt{ enum_labels } )x!!exists $opt{enum_labels},
-        name => $prop,
-        value => $opt{value},
-        ( $required ? ( required => $required ) : () ),
-        ( $opt{class} ? ( class => $opt{class} ) : () ),
+        ( type        => $opt{ type } )x!!exists $opt{ type },
+        ( enum        => $opt{ enum } )x!!exists $opt{ enum },
+        ( format      => $opt{ format } )x!!exists $opt{ format },
+        ( enum_labels => $opt{ enum_labels } )x!!exists $opt{ enum_labels },
+        name  => $prop,
+        value => $opt{ value },
+        ( $required     ? ( required => $required )     : () ),
+        ( $opt{ class } ? ( class    => $opt{ class } ) : () ),
     );
 }
 
 sub filter_for {
     my ( $self, $c, $coll, $prop, %opt ) = @_;
     my $schema = $c->yancy->model->schema( $coll )->json_schema;
-    my $field = $schema->{properties}{ $prop };
-    if ( $field->{type} eq 'boolean' ) {
-        $opt{ type } = 'string';
-        $opt{ enum } = [ undef, 1, 0 ];
+    my $field  = $schema->{ properties }{ $prop };
+    if ( $field->{ type } eq 'boolean' ) {
+        $opt{ type }        = 'string';
+        $opt{ enum }        = [ undef, 1,     0 ];
         $opt{ enum_labels } = [ undef, 'Yes', 'No' ];
     }
-    $opt{format} = undef;
+    $opt{ format } = undef;
     $opt{ value } //= $c->req->param( $prop );
-    $opt{required} = 0;
+    $opt{ required } = 0;
     return $self->input_for( $c, $coll, $prop, %opt );
 }
 
@@ -191,29 +195,30 @@ sub field_for {
 
     # ; use Data::Dumper;
     # ; say Dumper \%opt;
-    my $schema = $c->yancy->model->schema( $coll )->json_schema;
-    my $required = !!grep { $_ eq $prop } @{ $schema->{required} // [] };
+    my $schema   = $c->yancy->model->schema( $coll )->json_schema;
+    my $required = !!grep { $_ eq $prop } @{ $schema->{ required } // [] };
 
-    my $field = $schema->{properties}{ $prop };
-    my $input = $self->input( $c,
+    my $field = $schema->{ properties }{ $prop };
+    my $input = $self->input(
+        $c,
         %$field,
-        name => $prop,
-        value => $opt{value},
-        id => "field-$coll-$prop",
-        ( $required ? ( required => $required ) : () ),
-        ( $opt{class} ? ( class => $opt{class} ) : () ),
+        name  => $prop,
+        value => $opt{ value },
+        id    => "field-$coll-$prop",
+        ( $required     ? ( required => $required )     : () ),
+        ( $opt{ class } ? ( class    => $opt{ class } ) : () ),
     );
 
     my $path = join '/', qw( yancy form bootstrap4 field );
     my $html = $c->render_to_string(
         template => $path,
-        field => {
+        field    => {
             %$field,
             %opt,
-            id => "field-$coll-$prop",
-            name => $prop,
+            id       => "field-$coll-$prop",
+            name     => $prop,
             required => $required,
-            content => $input,
+            content  => $input,
         },
     );
 
@@ -225,21 +230,18 @@ sub field_for {
 sub form_for {
     my ( $self, $c, $coll, %opt ) = @_;
 
-    my $item = $opt{ item } || $c->stash( 'item' ) || {};
+    my $item   = $opt{ item } || $c->stash( 'item' ) || {};
     my $schema = $c->yancy->model->schema( $coll )->json_schema;
-    my $props = $schema->{properties};
+    my $props  = $schema->{ properties };
 
-    my $prop_names = $opt{properties} // $c->stash( 'properties' )
+    my $prop_names = $opt{ properties } // $c->stash( 'properties' )
         # By default, do not show read-only fields
-        // [ grep !$props->{$_}{readOnly}, keys %$props ];
-    $props = {
-        map { $_ => $props->{ $_ } }
-        @$prop_names
-    };
+        // [ grep !$props->{ $_ }{ readOnly }, keys %$props ];
+    $props = { map { $_ => $props->{ $_ } } @$prop_names };
 
-    my @sorted_props
-        = sort {
-            ( $props->{$a}{'x-order'}//2**31 ) <=> ( $props->{$b}{'x-order'}//2**31 )
+    my @sorted_props = sort {
+        ( $props->{ $a }{ 'x-order' } // 2**31 )
+            <=> ( $props->{ $b }{ 'x-order' } // 2**31 )
         }
         keys %$props;
     my @fields;
@@ -250,20 +252,21 @@ sub form_for {
         push @fields, $self->field_for( $c, $coll, $field, %field_opt );
     }
 
-    if ( !exists $opt{csrf} || $opt{csrf} ) {
+    if ( !exists $opt{ csrf } || $opt{ csrf } ) {
         # Verify that this form is being built with a real request
         # so the CSRF field can work correctly
         if ( !$c->tx->remote_address ) {
-            $c->log->warn( 'form_for() called with incomplete request. CSRF token may not validate!');
+            $c->log->warn(
+                'form_for() called with incomplete request. CSRF token may not validate!' );
         }
     }
 
     my $path = join '/', qw( yancy form bootstrap4 form);
     my $html = $c->render_to_string(
         template => $path,
-        form => {
+        form     => {
             method => 'POST',
-            csrf => 1,
+            csrf   => 1,
             %opt,
             fields => \@fields,
         },

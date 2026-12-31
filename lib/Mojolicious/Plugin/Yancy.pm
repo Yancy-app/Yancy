@@ -166,13 +166,14 @@ use C<< content_for 'head' >> to add content to the C<head> element.
 
 use Mojo::Base 'Mojolicious::Plugin';
 use Yancy;
-use Mojo::JSON qw( true false decode_json );
-use Mojo::File qw( path );
+use Mojo::JSON   qw( true false decode_json );
+use Mojo::File   qw( path );
 use Mojo::Loader qw( load_class );
-use Yancy::Util qw( load_backend curry copy_inline_refs is_type json_validator );
+use Yancy::Util
+    qw( load_backend curry copy_inline_refs is_type json_validator );
 use Yancy::Model;
 use Yancy::Storage;
-use Storable qw( dclone );
+use Storable     qw( dclone );
 use Scalar::Util qw( blessed );
 
 # NOTE: This class should largely be setup of paths and helpers. Special
@@ -184,7 +185,7 @@ use Scalar::Util qw( blessed );
 
 sub register {
     my ( $self, $app, $config ) = @_;
-    push @{$app->routes->namespaces}, 'Yancy::Controller';
+    push @{ $app->routes->namespaces }, 'Yancy::Controller';
     $app->helper( 'yancy.plugin' => \&_helper_plugin );
 
     # XXX: Move delegated plugins to attributes of this object.
@@ -194,24 +195,27 @@ sub register {
     # Load the model
     # XXX: This should be Yancy::Plugin::Model
     $config = { %$config };
-    my $model = $config->{model} && blessed $config->{model} ? $config->{model} : undef;
+    my $model = $config->{ model }
+        && blessed $config->{ model } ? $config->{ model } : undef;
     if ( !$model ) {
-      my $class = $config->{model} // 'Yancy::Model';
-      $model = $class->new(
-        backend => $config->{backend},
-        log => $app->log,
-        schema => $config->{schema},
-      );
+        my $class = $config->{ model } // 'Yancy::Model';
+        $model = $class->new(
+            backend => $config->{ backend },
+            log     => $app->log,
+            schema  => $config->{ schema },
+        );
     }
-    $app->helper( 'yancy.model' => sub {
-        my ( $c, $schema ) = @_;
-        return $schema ? $model->schema( $schema ) : $model;
-    } );
+    $app->helper(
+        'yancy.model' => sub {
+            my ( $c, $schema ) = @_;
+            return $schema ? $model->schema( $schema ) : $model;
+        }
+    );
 
     # Resources and templates
     # XXX: This should be in Yancy::Plugin::Editor, since it's only the editor that uses it
     my $share = path( __FILE__ )->sibling( 'Yancy' )->child( 'resources' );
-    push @{ $app->static->paths }, $share->child( 'public' )->to_string;
+    push @{ $app->static->paths },   $share->child( 'public' )->to_string;
     push @{ $app->renderer->paths }, $share->child( 'templates' )->to_string;
     $app->plugin( 'I18N', { namespace => 'Yancy::I18N' } );
 
@@ -224,11 +228,13 @@ sub register {
     $app->plugin( 'Yancy::Plugin::Form::Bootstrap4' );
 
     # Add the default editor unless the user explicitly disables it
-    if ( !exists $config->{editor} || defined $config->{editor} ) {
-        $app->plugin( 'Yancy::Plugin::Editor' => {
-            storage => Yancy::Storage->new( $app->home->child( 'public/uploads' ) ),
-            %{ $config->{editor} // {} },
-        } );
+    if ( !exists $config->{ editor } || defined $config->{ editor } ) {
+        $app->plugin(
+            'Yancy::Plugin::Editor' => {
+                storage => Yancy::Storage->new( $app->home->child( 'public/uploads' ) ),
+                %{ $config->{ editor } // {} },
+            }
+        );
     }
 }
 
@@ -236,7 +242,7 @@ sub _helper_log_die {
     my ( $self, $class, $err ) = @_;
     # XXX: Handle JSON::Validator errors
     if ( !$err ) {
-        $err = $class;
+        $err   = $class;
         $class = 'Mojo::Exception';
     }
     if ( !$class->can( 'new' ) ) {

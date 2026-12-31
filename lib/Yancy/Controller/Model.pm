@@ -206,9 +206,9 @@ L<Yancy>
 =cut
 
 use Mojo::Base 'Mojolicious::Controller';
-use Mojo::JSON qw( to_json );
+use Mojo::JSON  qw( to_json );
 use Yancy::Util qw( is_type );
-use POSIX qw( ceil );
+use POSIX       qw( ceil );
 
 =method schema
 
@@ -219,11 +219,11 @@ the default model using the C<model> stash value.
 =cut
 
 sub schema {
-  my ( $self ) = @_;
-  my $schema_name = $self->stash( 'schema' )
-    || die "Schema name not defined in stash";
-  my $model = $self->stash( 'model' ) // $self->yancy->model;
-  return $model->schema( $schema_name );
+    my ( $self ) = @_;
+    my $schema_name = $self->stash( 'schema' )
+        || die "Schema name not defined in stash";
+    my $model = $self->stash( 'model' ) // $self->yancy->model;
+    return $model->schema( $schema_name );
 }
 
 =method item_id
@@ -233,26 +233,28 @@ Get the ID for the currently-requested item, if available, or C<undef>.
 =cut
 
 sub item_id {
-  my ( $self ) = @_;
-  my $id_field = $self->schema->id_field;
-  # First, allow a generic 'id' stash/route value to define all parts of the
-  # item's ID. This allows us to accept multiple schemas in the same
-  # route definition.
-  if (my $id_path = $self->stash('id')) {
-    if ( ref $id_field eq 'ARRAY' ) {
-      my @id_parts = split m{/}, $id_path;
-      return { map { $id_field->[$_] => $id_parts[$_] } 0..$#$id_field };
+    my ( $self ) = @_;
+    my $id_field = $self->schema->id_field;
+    # First, allow a generic 'id' stash/route value to define all parts of the
+    # item's ID. This allows us to accept multiple schemas in the same
+    # route definition.
+    if ( my $id_path = $self->stash( 'id' ) ) {
+        if ( ref $id_field eq 'ARRAY' ) {
+            my @id_parts = split m{/}, $id_path;
+            return { map { $id_field->[ $_ ] => $id_parts[ $_ ] } 0 .. $#$id_field };
+        }
+        return $id_path;
     }
-    return $id_path;
-  }
-  # Otherwise, the ID must be defined as separate fields
-  if ( ref $id_field eq 'ARRAY' ) {
-    # Multi-part keys are hash references
-    my $id = { map { $_ => $self->stash( $_ ) } grep defined $self->stash( $_ ), @$id_field };
-    return keys %$id == @$id_field ? $id : undef;
-  }
-  # Must be a single key, a simple scalar
-  return $self->stash( $id_field ) // undef;
+    # Otherwise, the ID must be defined as separate fields
+    if ( ref $id_field eq 'ARRAY' ) {
+        # Multi-part keys are hash references
+        my $id = {
+            map { $_ => $self->stash( $_ ) } grep defined $self->stash( $_ ), @$id_field
+        };
+        return keys %$id == @$id_field ? $id : undef;
+    }
+    # Must be a single key, a simple scalar
+    return $self->stash( $id_field ) // undef;
 }
 
 =method clean_item
@@ -262,10 +264,12 @@ Clean the given item by removing any sensitive fields (like passwords).
 =cut
 
 sub clean_item {
-  my ( $self, $item ) = @_;
-  my $props = $self->schema->json_schema->{properties};
-  my @keep_props = grep { !$props->{$_} || ($props->{$_}{format}//'') ne 'password' } keys %$item;
-  return $self->schema->build_item({ map { $_ => $item->{$_} } @keep_props });
+    my ( $self, $item ) = @_;
+    my $props = $self->schema->json_schema->{ properties };
+    my @keep_props =
+        grep { !$props->{ $_ } || ( $props->{ $_ }{ format } // '' ) ne 'password' }
+        keys %$item;
+    return $self->schema->build_item( { map { $_ => $item->{ $_ } } @keep_props } );
 }
 
 =method list
@@ -420,15 +424,15 @@ sub list {
     my $result = $c->schema->list( $filter, $opt );
 
     for my $helper ( @{ $c->stash( 'before_render' ) // [] } ) {
-        $c->$helper( $_ ) for @{ $result->{items} };
+        $c->$helper( $_ ) for @{ $result->{ items } };
     }
-    $result->{items} = [ map $c->clean_item( $_ ), @{ $result->{items} } ];
+    $result->{ items } = [ map $c->clean_item( $_ ), @{ $result->{ items } } ];
     # By the time `any` is reached, the format will be blank. To support
     # any format of template, we need to restore the format stash
     my $format = $c->stash( 'format' );
     return $c->respond_to(
         json => sub {
-            $c->stash( json => { %$result, offset => $opt->{offset} } );
+            $c->stash( json => { %$result, offset => $opt->{ offset } } );
         },
         any => sub {
             if ( !$c->stash( 'template' ) ) {
@@ -437,7 +441,7 @@ sub list {
             $c->stash(
                 ( format => $format )x!!$format,
                 %$result,
-                total_pages => ceil( $result->{total} / $opt->{limit} ),
+                total_pages => ceil( $result->{ total } / $opt->{ limit } ),
             );
         },
     );
@@ -507,13 +511,13 @@ the URL ends in C<.json>, the item will be returned as a JSON object.
 =cut
 
 sub get {
-    my ( $c ) = @_;
+    my ( $c )  = @_;
     my $schema = $c->schema;
-    my $id = $c->item_id;
+    my $id     = $c->item_id;
     if ( !$id ) {
-      my $id_field = $schema->id_field;
-      die sprintf "ID field(s) %s not defined in stash",
-        join ', ', map qq("$_"), $id_field eq 'ARRAY' ? @$id_field : $id_field;
+        my $id_field = $schema->id_field;
+        die sprintf "ID field(s) %s not defined in stash",
+            join ', ', map qq("$_"), $id_field eq 'ARRAY' ? @$id_field : $id_field;
     }
     my %opt;
     if ( my $join = $c->stash( 'join' ) ) {
@@ -536,7 +540,7 @@ sub get {
     my $format = $c->stash( 'format' );
     return $c->respond_to(
         json => sub { $c->stash( json => $item ) },
-        any => sub { $c->stash( item => $item, ( format => $format )x!!$format ) },
+        any  => sub { $c->stash( item => $item, ( format => $format )x!!$format ) },
     );
 }
 
@@ -693,10 +697,10 @@ case, the form query parameters are not used.
 =cut
 
 sub set {
-    my ( $c ) = @_;
-    my $schema = $c->schema;
+    my ( $c )    = @_;
+    my $schema   = $c->schema;
     my $id_field = $schema->id_field;
-    my $id = $c->item_id;
+    my $id       = $c->item_id;
 
     # Display the form, if requested. This makes the simple case of
     # displaying and managing a form easier with a single route instead
@@ -706,12 +710,13 @@ sub set {
             my $item = $schema->get( $id );
 
             $c->stash( item => $c->clean_item( $item ) );
-            my $props = $schema->json_schema->{properties};
+            my $props = $schema->json_schema->{ properties };
             for my $key ( keys %$props ) {
                 # Mojolicious TagHelpers take current values through the
                 # params, but also we allow pre-filling values through the
                 # GET query parameters (except for passwords)
-                next if $props->{ $key }{ format }
+                next
+                    if $props->{ $key }{ format }
                     && $props->{ $key }{ format } eq 'password';
                 $c->param( $key => $c->param( $key ) // $item->{ $key } );
             }
@@ -724,28 +729,28 @@ sub set {
         $c->respond_to(
             json => {
                 status => 400,
-                json => {
-                    errors => [
-                        {
+                json   => {
+                    errors => [ {
                             message => 'GET request for JSON invalid',
                         },
                     ],
                 },
             },
-            any => { },
+            any => {},
         );
         return;
     }
 
-    if ( $c->accepts( 'html' ) && $c->validation->csrf_protect->has_error( 'csrf_token' ) ) {
+    if (   $c->accepts( 'html' )
+        && $c->validation->csrf_protect->has_error( 'csrf_token' ) )
+    {
         $c->app->log->error( 'CSRF token validation failed' );
         my $item = $schema->get( $id );
 
         $c->render(
             status => 400,
-            item => $c->clean_item( $item ),
-            errors => [
-                {
+            item   => $c->clean_item( $item ),
+            errors => [ {
                     message => 'CSRF token invalid.',
                 },
             ],
@@ -754,21 +759,26 @@ sub set {
     }
 
     my $data = eval { $c->req->json } || $c->req->params->to_hash;
-    delete $data->{csrf_token};
+    delete $data->{ csrf_token };
     my @errors;
 
     my $allowed_props = $c->stash( 'properties' );
-    my $props = $schema->json_schema->{properties};
+    my $props         = $schema->json_schema->{ properties };
     for my $key ( keys %$props ) {
-        if ( $allowed_props && $data->{ $key } && !grep { $_ eq $key } @$allowed_props ) {
-            push @errors, {message => sprintf( 'Properties not allowed: %s.', $key ), path => '/'};
+        if ( $allowed_props && $data->{ $key } && !grep { $_ eq $key } @$allowed_props )
+        {
+            push @errors,
+                {
+                message => sprintf( 'Properties not allowed: %s.', $key ),
+                path    => '/'
+                };
         }
         my $format = $props->{ $key }{ format } // '';
         # Password cannot be changed to an empty string
         if ( $format eq 'password' ) {
-            if ( exists $data->{ $key } &&
-                ( !defined $data->{ $key } || $data->{ $key } eq '' )
-            ) {
+            if ( exists $data->{ $key }
+                && ( !defined $data->{ $key } || $data->{ $key } eq '' ) )
+            {
                 delete $data->{ $key };
             }
         }
@@ -784,7 +794,10 @@ sub set {
 
         $c->respond_to(
             json => { json => { errors => \@errors } },
-            any => { item => $item, errors => \@errors },
+            any  => {
+                item   => $item,
+                errors => \@errors
+            },
         );
         return;
     }
@@ -817,7 +830,7 @@ sub set {
         if ( ref $errors eq 'ARRAY' ) {
             # Validation error
             $c->res->code( 400 );
-            $errors = [map {{message => $_->message, path => $_->path }} @$errors];
+            $errors = [ map { { message => $_->message, path => $_->path } } @$errors ];
         }
         else {
             # Unknown error
@@ -828,7 +841,10 @@ sub set {
 
         $c->respond_to(
             json => { json => { errors => $errors } },
-            any => { item => $item, errors => $errors },
+            any  => {
+                item   => $item,
+                errors => $errors
+            },
         );
         return;
     }
@@ -838,7 +854,7 @@ sub set {
         json => sub {
             $c->stash(
                 status => $has_id ? 200 : 201,
-                json => $item,
+                json   => $item,
             );
         },
         any => sub {
@@ -928,13 +944,13 @@ L<Mojolicious::Guides::Rendering/Cross-site request forgery>.
 =cut
 
 sub delete {
-    my ( $c ) = @_;
+    my ( $c )  = @_;
     my $schema = $c->schema;
-    my $id = $c->item_id;
+    my $id     = $c->item_id;
     if ( !$id ) {
-      my $id_field = $schema->id_field;
-      die sprintf "ID field(s) %s not defined in stash",
-        join ', ', map qq("$_"), $id_field eq 'ARRAY' ? @$id_field : $id_field;
+        my $id_field = $schema->id_field;
+        die sprintf "ID field(s) %s not defined in stash",
+            join ', ', map qq("$_"), $id_field eq 'ARRAY' ? @$id_field : $id_field;
     }
 
     # Display the form, if requested. This makes it easy to display
@@ -944,9 +960,8 @@ sub delete {
         $c->respond_to(
             json => {
                 status => 400,
-                json => {
-                    errors => [
-                        {
+                json   => {
+                    errors => [ {
                             message => 'GET request for JSON invalid',
                         },
                     ],
@@ -957,13 +972,14 @@ sub delete {
         return;
     }
 
-    if ( $c->accepts( 'html' ) && $c->validation->csrf_protect->has_error( 'csrf_token' ) ) {
+    if (   $c->accepts( 'html' )
+        && $c->validation->csrf_protect->has_error( 'csrf_token' ) )
+    {
         $c->app->log->error( 'CSRF token validation failed' );
         $c->render(
             status => 400,
-            item => $c->clean_item( $schema->get( $id ) ),
-            errors => [
-                {
+            item   => $c->clean_item( $schema->get( $id ) ),
+            errors => [ {
                     message => 'CSRF token invalid.',
                 },
             ],
@@ -1129,75 +1145,85 @@ sub feed {
     my ( $filter, $opt ) = $c->_get_list_args;
     my $result = $schema->list( $filter, $opt );
     for my $helper ( @{ $c->stash( 'before_render' ) // [] } ) {
-        $c->$helper( $_ ) for @{ $result->{items} };
+        $c->$helper( $_ ) for @{ $result->{ items } };
     }
     my $x_id_field = $schema->id_field;
-    my @id_fields = ref $x_id_field eq 'ARRAY' ? @$x_id_field : ( $x_id_field );
+    my @id_fields  = ref $x_id_field eq 'ARRAY' ? @$x_id_field : ( $x_id_field );
     #; $c->log->debug( 'Original result: ' . $c->dumper( $result ) );
-    $c->send({ json => { %$result, method => 'list' } });
+    $c->send( { json => { %$result, method => 'list' } } );
 
     # Now, poll the database for updates every few seconds.
     # XXX: Create Yancy::Plugin::PubSub to do push messaging instead of
     # ugly polling...
-    my $id = Mojo::IOLoop->recurring( $c->stash( 'interval' ) // 10, sub {
-        my $new_result = $schema->list( $filter, $opt );
-        #; $c->log->debug( 'New result: ' . $c->dumper( $new_result ) );
-        my %seen_items;
-        my @created_items;
-        NEW_ITEM: for my $new_i ( 0..$#{ $new_result->{items} } ) {
-            my $new_item = $new_result->{items}[$new_i];
-            # Loop through the old result to find the existing items by
-            # their ID fields
-            for my $old_i ( 0..$#{ $result->{items} } ) {
-                my $old_item = $result->{items}[$old_i];
-                if ( @id_fields == grep { $new_item->{ $_ } eq $old_item->{ $_ } } @id_fields ) {
-                    # Found it!
-                    $seen_items{ $old_i }++;
-                    my %diff =
-                        map { $_ => $new_item->{ $_ } }
-                        grep {; no warnings 'uninitialized'; $new_item->{ $_ } ne $old_item->{ $_ } }
-                        keys %$new_item, keys %$old_item
-                        ;
-                    if ( keys %diff ) {
-                        my $message = {
-                            method => 'set',
-                            index => $old_i,
-                            item => \%diff,
-                        };
-                        #$c->log->debug( $c->dumper( $message ) );
-                        $c->send({ json => $message });
+    my $id = Mojo::IOLoop->recurring(
+        $c->stash( 'interval' ) // 10,
+        sub {
+            my $new_result = $schema->list( $filter, $opt );
+            #; $c->log->debug( 'New result: ' . $c->dumper( $new_result ) );
+            my %seen_items;
+            my @created_items;
+            NEW_ITEM: for my $new_i ( 0 .. $#{ $new_result->{ items } } ) {
+                my $new_item = $new_result->{ items }[ $new_i ];
+                # Loop through the old result to find the existing items by
+                # their ID fields
+                for my $old_i ( 0 .. $#{ $result->{ items } } ) {
+                    my $old_item = $result->{ items }[ $old_i ];
+                    if ( @id_fields == grep { $new_item->{ $_ } eq $old_item->{ $_ } } @id_fields )
+                    {
+                        # Found it!
+                        $seen_items{ $old_i }++;
+                        my %diff =
+                            map { $_ => $new_item->{ $_ } }
+                            grep {
+                            ;
+                            no warnings 'uninitialized';
+                            $new_item->{ $_ } ne $old_item->{ $_ }
+                            }
+                            keys %$new_item, keys %$old_item;
+                        if ( keys %diff ) {
+                            my $message = {
+                                method => 'set',
+                                index  => $old_i,
+                                item   => \%diff,
+                            };
+                            #$c->log->debug( $c->dumper( $message ) );
+                            $c->send( { json => $message } );
+                        }
+                        next NEW_ITEM;
                     }
-                    next NEW_ITEM;
                 }
+                # If we can't find the new item, it must have been added.
+                # Queue it up to send after deletes to maintain indexes.
+                push @created_items,
+                    {
+                    method => 'create',
+                    index  => $new_i,
+                    item   => $new_item,
+                    };
             }
-            # If we can't find the new item, it must have been added.
-            # Queue it up to send after deletes to maintain indexes.
-            push @created_items, {
-                method => 'create',
-                index => $new_i,
-                item => $new_item,
-            };
-        }
-        # Any items we did not see must have been removed from the list,
-        # or pushed out by newly-created items. Send these in reverse to
-        # maintain indexes.
-        for my $old_i ( reverse grep { !$seen_items{ $_ } } 0..$#{ $result->{items} } ) {
-            my $message = {
-                method => 'delete',
-                index => $old_i,
-            };
-            #$c->log->debug( $c->dumper( $message ) );
-            $c->send({ json => $message });
-        }
-        # Now we can send the created items, from lowest index to
-        # highest index
-        for my $item ( @created_items ) {
-            #$c->log->debug( $c->dumper( $item ) );
-            $c->send({ json => $item });
-        }
+            # Any items we did not see must have been removed from the list,
+            # or pushed out by newly-created items. Send these in reverse to
+            # maintain indexes.
+            for my $old_i ( reverse grep { !$seen_items{ $_ } }
+                0 .. $#{ $result->{ items } } )
+            {
+                my $message = {
+                    method => 'delete',
+                    index  => $old_i,
+                };
+                #$c->log->debug( $c->dumper( $message ) );
+                $c->send( { json => $message } );
+            }
+            # Now we can send the created items, from lowest index to
+            # highest index
+            for my $item ( @created_items ) {
+                #$c->log->debug( $c->dumper( $item ) );
+                $c->send( { json => $item } );
+            }
 
-        $result = $new_result;
-    } );
+            $result = $new_result;
+        }
+    );
     $c->on( finish => sub { Mojo::IOLoop->remove( $id ) } );
     # XXX: Allow client to send "list" message to change the parameters
     # of the list. Respond with an entirely new result (not a diff).
@@ -1209,56 +1235,57 @@ sub _get_list_args {
     my ( $c ) = @_;
 
     my $limit = $c->param( '$limit' ) // $c->stash->{ limit } // 10;
-    my $offset = $c->param( '$page' ) ? ( $c->param( '$page' ) - 1 ) * $limit
+    my $offset =
+          $c->param( '$page' )   ? ( $c->param( '$page' ) - 1 ) * $limit
         : $c->param( '$offset' ) ? $c->param( '$offset' )
-        : ( ( $c->stash->{page} // 1 ) - 1 ) * $limit;
+        :                          ( ( $c->stash->{ page } // 1 ) - 1 ) * $limit;
     $c->stash( page => int( $offset / $limit ) + 1 );
     my $opt = {
-        limit => $limit,
+        limit  => $limit,
         offset => $offset,
     };
 
     if ( my $order_by = $c->param( '$order_by' ) ) {
-        $opt->{order_by} = [
-            map +{ "-" . ( $_->[1] ? $_->[0] : 'asc' ) => $_->[1] // $_->[0] },
+        $opt->{ order_by } = [
+            map +{ "-" . ( $_->[ 1 ] ? $_->[ 0 ] : 'asc' ) => $_->[ 1 ] // $_->[ 0 ] },
             map +[ split /:/ ],
             split /,/, $order_by
         ];
     }
     elsif ( $order_by = $c->stash( 'order_by' ) ) {
-        $opt->{order_by} = $order_by;
+        $opt->{ order_by } = $order_by;
     }
 
     if ( my $join = $c->stash( 'join' ) ) {
-      $opt->{ join } = $join;
+        $opt->{ join } = $join;
     }
 
-    my $schema = $c->schema;
-    my $props  = $schema->json_schema->{properties};
+    my $schema       = $c->schema;
+    my $props        = $schema->json_schema->{ properties };
     my %param_filter = ();
     for my $key ( @{ $c->req->params->names } ) {
         next unless exists $props->{ $key };
-        my $type = $props->{$key}{type} || 'string';
+        my $type  = $props->{ $key }{ type } || 'string';
         my $value = $c->param( $key );
         if ( is_type( $type, 'string' ) ) {
             if ( ( $value =~ tr/*/%/ ) <= 0 ) {
-                 $value = "\%$value\%";
+                $value = "\%$value\%";
             }
             $param_filter{ $key } = { -like => $value };
         }
         elsif ( grep is_type( $type, $_ ), qw(number integer) ) {
-            $param_filter{ $key } = $value ;
+            $param_filter{ $key } = $value;
         }
         elsif ( is_type( $type, 'boolean' ) ) {
-            $param_filter{ ($value && $value ne 'false')? '-bool' : '-not_bool' } = $key;
+            $param_filter{ ( $value && $value ne 'false' ) ? '-bool' : '-not_bool' } = $key;
         }
-        elsif ( is_type($type, 'array') ) {
-            $param_filter{ $key } = { '-has' =>  $value };
+        elsif ( is_type( $type, 'array' ) ) {
+            $param_filter{ $key } = { '-has' => $value };
         }
         else {
-            die "Sorry type '" .
-                to_json( $type ) .
-                "' is not handled yet, only string|number|integer|boolean|array is supported."
+            die "Sorry type '"
+                . to_json( $type )
+                . "' is not handled yet, only string|number|integer|boolean|array is supported.";
         }
     }
     my $filter = {
@@ -1267,9 +1294,7 @@ sub _get_list_args {
         %{ $c->_resolve_filter },
     };
     if ( $c->param( '$match' ) && $c->param( '$match' ) eq 'any' ) {
-        $filter = [
-            map +{ $_ => $filter->{ $_ } }, keys %$filter
-        ];
+        $filter = [ map +{ $_ => $filter->{ $_ } }, keys %$filter ];
     }
 
     #; use Data::Dumper;

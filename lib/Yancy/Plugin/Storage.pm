@@ -23,13 +23,13 @@ L</storage> helper and will be automatically found by L<Yancy::Editor>.
 use Mojo::Base 'Mojolicious::Plugin', -signatures;
 use Yancy::Storage;
 
-has storage => ;
+has storage =>;
 
-sub register($self, $app, $config) {
-  # XXX: Create storage from $config->{storage}
+sub register( $self, $app, $config ) {
+    # XXX: Create storage from $config->{storage}
 
-  $app->helper( storage => sub { $self->storage });
-  # XXX: Set up routes under 'route'
+    $app->helper( storage => sub { $self->storage } );
+    # XXX: Set up routes under 'route'
 }
 
 1;

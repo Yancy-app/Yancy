@@ -76,7 +76,8 @@ our %Lexicon = (
 
     # Error description used when Yancy could not fetch the API
     # specification
-    'Error Fetching API Spec description' => 'Please check the logs, fix the error, and reload the page.',
+    'Error Fetching API Spec description' =>
+        'Please check the logs, fix the error, and reload the page.',
 
     # Error title used when Yancy fails to get requested data
     'Error Fetching Data' => 'Error Fetching Data',
@@ -91,13 +92,16 @@ our %Lexicon = (
     'Internal server error' => 'Internal server error',
 
     # OpenAPI description of the '$match' parameter for list actions
-    'OpenAPI $match description' => 'How to combine the filtering of multiple columns. Use "any" to see items that match at least one of the filters. Use "all" to see items that match all filters.',
+    'OpenAPI $match description' =>
+        'How to combine the filtering of multiple columns. Use "any" to see items that match at least one of the filters. Use "all" to see items that match all filters.',
 
     # OpenAPI description of the '$order_by' parameter for list actions
-    'OpenAPI $order_by description' => 'How to sort the list. A string containing one of "asc" (to sort in ascending order) or "desc" (to sort in descending order), followed by a ":", followed by the field name to sort by.',
+    'OpenAPI $order_by description' =>
+        'How to sort the list. A string containing one of "asc" (to sort in ascending order) or "desc" (to sort in descending order), followed by a ":", followed by the field name to sort by.',
 
     # OpenAPI description of the '$offset' parameter for list actions
-    'OpenAPI $offset description' => 'The index (0-based) to start returning items.',
+    'OpenAPI $offset description' =>
+        'The index (0-based) to start returning items.',
 
     # OpenAPI description of the '$limit' parameter for list actions
     'OpenAPI $limit description' => 'The number of items to return.',
@@ -107,23 +111,28 @@ our %Lexicon = (
     'OpenAPI filter description' => 'Filter the list by the [_1] field.',
 
     # Additional text in the OpenAPI description for a filter query parameter (number/integer)
-    'OpenAPI filter number description' => 'Looks for records where the number is equal to the value.',
+    'OpenAPI filter number description' =>
+        'Looks for records where the number is equal to the value.',
 
     # Additional text in the OpenAPI description for a filter query parameter (boolean)
-    'OpenAPI filter boolean description' => 'Looks for records where the boolean is true/false.',
+    'OpenAPI filter boolean description' =>
+        'Looks for records where the boolean is true/false.',
 
     # Additional text in the OpenAPI description for a filter query parameter (string)
-    'OpenAPI filter string description' => 'By default, looks for records containing the value anywhere in the column. Use "*" anywhere in the value to anchor the match.',
+    'OpenAPI filter string description' =>
+        'By default, looks for records containing the value anywhere in the column. Use "*" anywhere in the value to anchor the match.',
 
     # Additional text in the OpenAPI description for a filter query parameter (array)
-    'OpenAPI filter array description' => 'Looks for records where the array contains the value.',
+    'OpenAPI filter array description' =>
+        'Looks for records where the array contains the value.',
 
     # Description of the total field returned by the "list" action
     'OpenAPI list total description' => 'The total number of items available.',
     # Description of the items array returned by the "list" action
     'OpenAPI list items description' => 'This page of items',
     # Description of the offset field returned by the "list" action
-    'OpenAPI list offset description' => 'The starting offset for this page of items.',
+    'OpenAPI list offset description' =>
+        'The starting offset for this page of items.',
 
     # Description of the error object for OpenAPI responses
     'Unexpected error' => 'Unexpected error',
@@ -150,7 +159,7 @@ our %Lexicon = (
     'OpenAPI delete response' => 'Item was deleted',
 
     # Title of OpenAPI error object
-    'OpenAPI error object'  => 'OpenAPI Error Object',
+    'OpenAPI error object' => 'OpenAPI Error Object',
     # Description of message field in OpenAPI error object
     'OpenAPI error message' => 'Human readable description of the error',
     # Description of path field in OpenAPI error object

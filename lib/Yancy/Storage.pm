@@ -31,7 +31,7 @@ L<Yancy::Plugin::Storage>, L<Yancy::Controller::Storage>, L<Yancy>
 
 use Mojo::Base -base, -signatures;
 use Scalar::Util qw( blessed );
-use Mojo::File qw( path );
+use Mojo::File   qw( path );
 use Mojo::Asset::File;
 
 =attr root
@@ -42,22 +42,22 @@ The root directory to store files.
 
 has root => sub { die "root is required" };
 
-sub new($class, @attrs) {
-  my %attrs;
-  if (@attrs > 1) {
-    %attrs = @attrs;
-  }
-  elsif (!ref $attrs[0] || blessed $attrs[0]) {
-    $attrs{root} = $attrs[0];
-  }
-  else {
-    %attrs = %{$attrs[0]};
-  }
+sub new( $class, @attrs ) {
+    my %attrs;
+    if ( @attrs > 1 ) {
+        %attrs = @attrs;
+    }
+    elsif ( !ref $attrs[ 0 ] || blessed $attrs[ 0 ] ) {
+        $attrs{ root } = $attrs[ 0 ];
+    }
+    else {
+        %attrs = %{ $attrs[ 0 ] };
+    }
 
-  if (!blessed $attrs{root}) {
-    $attrs{root} = path($attrs{root});
-  }
-  return $class->SUPER::new(%attrs);
+    if ( !blessed $attrs{ root } ) {
+        $attrs{ root } = path( $attrs{ root } );
+    }
+    return $class->SUPER::new( %attrs );
 }
 
 =method get
@@ -68,9 +68,9 @@ if the file does not exist. Dies if the ID is not L<valid|/valid_id>.
 =cut
 
 sub get( $self, $id ) {
-  my $file = $self->_file( $id );
-  return undef unless -f $file;
-  return Mojo::Asset::File->new( path => $file );
+    my $file = $self->_file( $id );
+    return undef unless -f $file;
+    return Mojo::Asset::File->new( path => $file );
 }
 
 =method put
@@ -95,7 +95,7 @@ was successfully deleted.
 =cut
 
 sub delete( $self, $id ) {
-  unlink $self->_file( $id );
+    unlink $self->_file( $id );
 }
 
 =method valid_id
@@ -107,15 +107,15 @@ characters, so they cannot refer to files outside of the L</root>.
 =cut
 
 sub valid_id( $self, $id ) {
-  return 0 if !defined $id || $id =~ m{[\\\0]};
-  my @parts = grep { length } split m{/}, $id;
-  return 0 if !@parts || grep { $_ eq '.' || $_ eq '..' } @parts;
-  return 1;
+    return 0 if !defined $id || $id =~ m{[\\\0]};
+    my @parts = grep { length } split m{/}, $id;
+    return 0 if !@parts || grep { $_ eq '.' || $_ eq '..' } @parts;
+    return 1;
 }
 
 sub _file( $self, $id ) {
-  die qq{Invalid storage ID "$id"\n} unless $self->valid_id( $id );
-  return $self->root->child( grep { length } split m{/}, $id );
+    die qq{Invalid storage ID "$id"\n} unless $self->valid_id( $id );
+    return $self->root->child( grep { length } split m{/}, $id );
 }
 
 =method list
@@ -126,8 +126,9 @@ of storage ID strings.
 =cut
 
 sub list( $self, $prefix ) {
-  $prefix //= '';
-  return $self->root->list_tree->map(sub { $_->to_rel( $self->root ) })->grep(qr{^\Q$prefix});
+    $prefix //= '';
+    return $self->root->list_tree->map( sub { $_->to_rel( $self->root ) } )
+        ->grep( qr{^\Q$prefix} );
 }
 
 1;
