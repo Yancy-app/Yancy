@@ -207,9 +207,12 @@ This is the default right content.
   </head>
   <body>
     <%= content %>
-    <script src="/editor/iframe.es.js"></script>
-    <script>
-      Yancy.allowOrigins = [new RegExp("http://localhost:\\d+"), new RegExp("http://127\\.0\\.0\\.1:\\d+")];
-    </script>
+    %= javascript type => 'module', src => '/editor/iframe.es.js'
+    %= javascript type => 'module', begin
+      window.Yancy.allowOrigins = [
+        new RegExp("http://localhost:\\d+"),
+        new RegExp("http://127\\.0\\.0\\.1:\\d+"),
+      ];
+    % end
   </body>
 </html>

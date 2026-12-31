@@ -124,6 +124,12 @@
         // Update the state signal to force a re-render
         editorState = { editor };
       },
+      onFocus: ({ editor }) => {
+        editorState = { editor };
+      },
+      onBlur: ({ editor }) => {
+        editorState = { editor };
+      },
       onUpdate({ editor }) {
         const newValue = editor.getHTML();
         if (!inUpdate) {
@@ -218,21 +224,45 @@
   ];
 
   const uid = $props.id();
+  let showLink = $state(false);
+  let linkHref = $state("");
+  let linkSelection = $state<{ from: number; to: number } | null>(null);
+
+  function captureLinkSelection() {
+    const editor = editorState.editor;
+    if (!editor) {
+      return;
+    }
+    const { from, to } = editor.state.selection;
+    linkSelection = { from, to };
+    linkHref = editor.getAttributes("link").href ?? "";
+  }
+
   const linkPopover = usePopover({
     id: uid,
     onOpenChange(details) {
       showLink = details.open;
-      if (!details.open) {
-        if (!linkHref) {
-          editorState.editor?.chain().focus().unsetLink().run();
-        } else {
-          editorState.editor?.chain().focus().setLink({ href: linkHref }).run();
+      if (details.open) {
+        if (!linkSelection) {
+          captureLinkSelection();
         }
+      } else {
+        const editor = editorState.editor;
+        if (editor && linkSelection) {
+          const chain = editor
+            .chain()
+            .focus()
+            .setTextSelection($state.snapshot(linkSelection));
+          if (!linkHref) {
+            chain.unsetLink().run();
+          } else {
+            chain.setLink({ href: linkHref }).run();
+          }
+        }
+        linkSelection = null;
       }
     },
   });
-  let showLink = $state(false);
-  let linkHref = $derived(editorState.editor?.getAttributes("link").href);
 
   let menuOpen = $state(false);
   let onToolbar = $state(false);
@@ -400,9 +430,19 @@
           : 'preset-tonal'}"><UnderlineIcon class="size-4" /></button
       >
       <Popover.Provider value={linkPopover}>
-        <Popover.Trigger class="btn-icon btn-icon-base preset-tonal"
-          ><LinkIcon /></Popover.Trigger
+        <span
+          onpointerdown={(e) => {
+            captureLinkSelection();
+            e.preventDefault();
+          }}
         >
+          <Popover.Trigger
+            type="button"
+            aria-label="Link"
+            class="btn-icon btn-icon-base preset-tonal"
+            ><LinkIcon /></Popover.Trigger
+          >
+        </span>
         <Portal>
           <Popover.Positioner data-theme="cerberus">
             <Popover.Content
@@ -412,6 +452,7 @@
                 <input
                   bind:value={linkHref}
                   class="input"
+                  aria-label="Link URL"
                   onkeydown={(ev: KeyboardEvent) => {
                     if (ev.key === "Enter") linkPopover().setOpen(false);
                   }}
