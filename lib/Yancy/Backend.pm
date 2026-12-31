@@ -64,11 +64,13 @@ L<Yancy::Backend::Mysql> module.
 =cut
 
 sub new {
-    my ( $class, $driver ) = @_;
+    my ( $class, $driver, $schema ) = @_;
     if ( $class eq __PACKAGE__ ) {
         return load_backend( $driver );
     }
-    return $class->SUPER::new( driver => $driver );
+    my %args = ( driver => $driver );
+    $args{schema} = $schema if defined $schema;
+    return $class->SUPER::new( %args );
 }
 
 =head2 list

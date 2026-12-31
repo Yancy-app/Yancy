@@ -93,11 +93,16 @@ subtest 'ids outside of root are rejected' => sub {
   my $outside = $tempdir->dirname->child($outside_name);
   $outside->spew('SECRET');
 
-  for my $id ( "..%2F$outside_name", "foo%2F..%2F..%2F$outside_name", '.', 'foo%5C..%5Cbar' ) {
-    $t->get_ok("/storage/$id")->status_is(404, "get $id");
+  for my $id ( "..%2F$outside_name", "foo%2F..%2F..%2F$outside_name", '.' ) {
+    $t->get_ok("/storage/$id")->status_is(400, "get $id");
     $t->put_ok("/storage/$id", 'PWNED')->status_is(400, "put $id");
     $t->delete_ok("/storage/$id")->status_is(400, "delete $id");
   }
+  # Backslash traversal is not resolved on Unix, so it is treated as a
+  # missing file rather than a path traversal attempt.
+  $t->get_ok('/storage/foo%5C..%5Cbar')->status_is(404, 'get foo\\..\\bar');
+  $t->put_ok('/storage/foo%5C..%5Cbar', 'PWNED')->status_is(400, 'put foo\\..\\bar');
+  $t->delete_ok('/storage/foo%5C..%5Cbar')->status_is(400, 'delete foo\\..\\bar');
   is $outside->slurp, 'SECRET', 'file outside root not changed';
 
   $t->post_ok('/storage/', form => { foo => { content => 'PWNED', filename => "../$outside_name" }})

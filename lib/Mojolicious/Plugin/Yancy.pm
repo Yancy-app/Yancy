@@ -165,7 +165,6 @@ use C<< content_for 'head' >> to add content to the C<head> element.
 =cut
 
 use Mojo::Base 'Mojolicious::Plugin';
-use Yancy;
 use Mojo::JSON   qw( true false decode_json );
 use Mojo::File   qw( path );
 use Mojo::Loader qw( load_class );

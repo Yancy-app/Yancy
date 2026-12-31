@@ -15,8 +15,8 @@ postinstall = "cpanm --notest --installdeps ."
 enter = "test -f .git/hooks/pre-commit || hk install --mise"
 
 [tasks.test]
-description = "Run frontend tests"
-run = "npm test"
+description = "Run all project tests"
+run = "npm test && prove -l t/"
 
 [tasks.check]
 description = "Run type checks"
