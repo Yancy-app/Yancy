@@ -46,6 +46,22 @@ The URL to use for the "Back to Application" link. Defaults to C</>.
 The title of the page, shown in the title bar and the page header. Defaults to
 C<Yancy>.
 
+=head2 shortcuts
+
+An ordered array of sidebar shortcuts, each with a C<label> and a root-relative,
+same-site C<url>. Defaults to an empty array. URLs must not contain backslashes,
+control characters, spaces, or malformed percent escapes.
+
+    shortcuts => [
+        { label => 'Blog Posts', url => '/yancy/database/blog_posts' },
+        { label => 'New Blog Post', url => '/yancy/database/blog_posts/new' },
+        { label => 'About', url => '/about' },
+    ],
+
+Use the editor's configured route when linking to an editor page. Add C</new>
+after a schema name to open the form for a new item. Paths to non-editor
+application pages open in the website preview.
+
 =head1 SEE ALSO
 
 L<Yancy::Guides::Schema>, L<Mojolicious::Plugin::Yancy>, L<Yancy>
@@ -60,6 +76,19 @@ use Mojo::File   qw( path );
 sub register( $self, $app, $config ) {
     $config->{ title }        //= 'Yancy';
     $config->{ return_label } //= 'Back to Application';
+
+    my $shortcuts = exists $config->{ shortcuts } ? $config->{ shortcuts } : [];
+    die 'Editor shortcuts must be an array reference' unless ref $shortcuts eq 'ARRAY';
+    for my $shortcut ( @$shortcuts ) {
+        die 'Each editor shortcut must be a hash reference' unless ref $shortcut eq 'HASH';
+        die 'Each editor shortcut must have a non-empty label'
+            if !defined $shortcut->{ label } || ref $shortcut->{ label } || !length $shortcut->{ label };
+        my $url = $shortcut->{ url };
+        die 'Each editor shortcut must have a valid root-relative URL'
+            if !defined $url || ref $url || $url !~ m{\A/(?!/)}
+            || $url =~ /[\\\p{Cc}\x20]/ || $url =~ /%(?![0-9a-fA-F]{2})/;
+    }
+    my $shortcuts_json = to_json( $shortcuts );
 
     my $model   = $config->{ model };
     my $storage = $config->{ storage };
@@ -163,10 +192,11 @@ sub register( $self, $app, $config ) {
     $route->get(
         '/*rest',
         {
-            rest     => '',
-            hidden   => 1,
-            base     => $base,
-            template => 'yancy/editor'
+            rest           => '',
+            hidden         => 1,
+            base           => $base,
+            shortcuts_json => $shortcuts_json,
+            template       => 'yancy/editor'
         },
         sub( $c ) {
             if ( !$c->stash( 'rest' ) && !$c->req->url->path->trailing_slash ) {

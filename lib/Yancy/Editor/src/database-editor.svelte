@@ -10,11 +10,17 @@
     src,
     schema,
     query,
+    create,
+    oncreate,
+    onclose,
     onchange,
   }: {
     src: string;
     schema: string;
     query: YancyListQuery;
+    create?: boolean;
+    oncreate?: () => void;
+    onclose?: () => void;
     onchange?: (schema: string, item: { [key: string]: any }) => void;
   } = $props();
 
@@ -67,8 +73,17 @@
   let editRow: any = $state();
 
   function addRow() {
-    openFormForRow({});
+    if (oncreate) oncreate();
+    else openFormForRow({});
   }
+
+  $effect(() => {
+    if (create && !dataSchema.isLoading && dataSchema.schema) {
+      openFormForRow({});
+    } else {
+      editRow = undefined;
+    }
+  });
 
   async function openFormForRow(row: any) {
     const dialog = document.getElementById("edit-dialog") as
@@ -110,6 +125,7 @@
     // This is the not-gentle "close"
     console.log("closeDialog");
     editRow = undefined;
+    if (create) onclose?.();
   }
 
   /**
@@ -163,7 +179,7 @@
         <div>{marked(dataSchema.schema.description)}</div>
       {/if}
 
-      <button onclick={() => addRow()} class="btn preset-outlined-primary-500"
+      <button onclick={addRow} class="btn preset-outlined-primary-500"
         >Add</button
       >
 
@@ -204,6 +220,7 @@
             class="fixed inset-0 flex justify-center items-center"
           >
             <Dialog.Content
+              style="--dialog-translate: 0 0"
               class="dialog preset-filled-surface-100-900 animate-dialog card w-contents min-w-2xl h-screen max-h-screen overflow-y-auto bg-surface-100-900 p-4 space-y-2 shadow-xl flex flex-col"
             >
               <header>

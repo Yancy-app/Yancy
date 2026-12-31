@@ -127,15 +127,99 @@ test.describe("database editor", () => {
   });
 
   test.describe("edits data", () => {
+    test("opens the add form from a direct URL", async ({ page }) => {
+      databaseSchema["situs"] = {
+        type: "object",
+        properties: { name: { type: "string" } },
+      };
+      await page.goto("/yancy/database/situs/new");
+      const editor = new DatabasePage(page);
+      await expect(editor.itemEditForm).toBeVisible();
+      await test.step("reload the form", async () => {
+        await page.reload({ waitUntil: "domcontentloaded", timeout: 5000 });
+        await expect(
+          editor.itemEditForm.getByRole("textbox", { name: "name" }),
+        ).toBeVisible();
+      });
+      await test.step("cancel the form", async () => {
+        await editor.itemEditForm.getByRole("button", { name: "Cancel" }).click();
+      });
+      await expect(page).toHaveURL(/\/yancy\/database\/situs$/);
+      await expect(editor.editor).toContainText("situs");
+    });
+
+    test("opens a new item from a shortcut and follows browser history", async ({ page }) => {
+      databaseSchema["situs"] = {
+        type: "object",
+        properties: { name: { type: "string" } },
+      };
+      await page.route("**/yancy/", async (route) => {
+        const response = await route.fetch();
+        const shortcuts = JSON.stringify([
+          { label: "New situs", url: "/yancy/database/situs/new" },
+        ]).replaceAll('"', "&quot;");
+        const body = (await response.text()).replace(
+          /data-shortcuts="[^"]*"/,
+          `data-shortcuts="${shortcuts}"`,
+        );
+        await route.fulfill({ response, body });
+      });
+      await page.goto("/yancy/");
+      const editor = new DatabasePage(page);
+      await page.getByRole("link", { name: "New situs" }).click();
+      await expect(page).toHaveURL(/\/yancy\/database\/situs\/new$/);
+      await expect(editor.itemEditForm).toBeVisible();
+      await page.goBack();
+      await expect(editor.itemEditForm).not.toBeVisible();
+      await page.goForward();
+      await expect(editor.itemEditForm.getByRole("textbox", { name: "name" })).toBeVisible();
+      await editor.itemEditForm.getByRole("textbox", { name: "name" }).focus();
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/yancy\/database\/situs$/);
+    });
+
+    test("saves a new item and returns to its schema", async ({ page }) => {
+      databaseSchema["situs"] = {
+        type: "object",
+        "x-id-field": "situs_id",
+        properties: {
+          situs_id: { type: "number", readOnly: true },
+          name: { type: "string" },
+        },
+      } as JSONSchema;
+      let posted: unknown;
+      await page.route("**/yancy/api/situs", async (route, request) => {
+        if (request.method() === "POST") {
+          posted = request.postDataJSON();
+          await route.fulfill({ json: { situs_id: 1 } });
+        } else {
+          await route.fallback();
+        }
+      });
+      await page.goto("/yancy/database/situs/new");
+      const editor = new DatabasePage(page);
+      await editor.itemEditForm.getByRole("textbox", { name: "name" }).fill("Example");
+      await editor.itemEditForm.getByRole("button", { name: "Save" }).click();
+      await expect(page).toHaveURL(/\/yancy\/database\/situs$/);
+      expect(posted).toEqual({ name: "Example" });
+      await expect(editor.itemEditForm).not.toBeVisible();
+    });
+
     test("shows form to add new data", async ({ page }) => {
       const editor = new DatabasePage(page);
       await editor.openTable("situs");
       await editor.addButton.click();
 
       const form = editor.itemEditForm;
+      await expect(page).toHaveURL(/\/yancy\/database\/situs\/new$/);
       await expect(form).toBeVisible();
       await expect(form.getByRole("button", { name: "Save" })).toBeVisible();
       await expect(form.getByRole("button", { name: "Cancel" })).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/yancy\/database\/situs$/);
+      await expect(form).not.toBeVisible();
+      await page.goForward();
+      await expect(form).toBeVisible();
     });
 
     test("shows form to edit existing data", async ({ page }) => {

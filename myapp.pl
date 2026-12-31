@@ -25,6 +25,10 @@ my $storage = Yancy::Storage->new( app->home->child('public/storage')->make_path
 plugin 'Yancy::Plugin::Editor', {
   model => $model,
   storage => $storage,
+  shortcuts => [
+    { label => 'Pages', url => '/yancy/database/pages' },
+    { label => 'Multi-block page', url => '/multi?view=/wide&view=two#example' },
+  ],
 };
 
 # TODO: 'Mojolicious::Plugin::Yancy' is combination of above things

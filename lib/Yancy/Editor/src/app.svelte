@@ -12,32 +12,53 @@
   type tabName = "website" | "database";
   const originalTitle: string = "Yancy";
   let base: string = window.Yancy.base ?? "";
-  function tabFromUrl(url: string): [tabName, string[], YancyListQuery] {
-    const path = url.replace(location.origin, "").replace(base, "");
-    const [rest, query] = splitPath(path);
-    const tab = rest.shift();
-    return [tab as "website" | "database", rest, query];
-  }
+  const shortcuts: { label: string; url: string }[] = JSON.parse(
+    document.getElementById("app")?.dataset.shortcuts ?? "[]",
+  );
 
-  function splitPath(path: string): [string[], YancyListQuery] {
-    path = path.replace(/^\//, "");
-    const rest = path.split("/");
-    let query: YancyListQuery = {};
-    if (rest[rest.length - 1]?.includes("?")) {
-      let queryString;
-      [rest[rest.length - 1], queryString] = rest[rest.length - 1].split("?");
-      query = Object.fromEntries(
-        Array.from(new URLSearchParams(queryString).entries()).reverse(),
-      );
+  function shortcutHref(url: string): string {
+    const destination = new URL(location.origin + url);
+    const path = destination.pathname + destination.search + destination.hash;
+    if (
+      path === base ||
+      path.startsWith(base + "/database/") ||
+      path.startsWith(base + "/website/")
+    ) {
+      return path;
     }
-    return [rest, query];
+    return base + "/website" + path;
   }
 
-  const [locationTab, locationRest, locationQuery] = tabFromUrl(
+  function previewHref(path: string): string {
+    return path.startsWith("//") ? location.origin + path : path;
+  }
+
+  function queryString(query: YancyListQuery): string {
+    const params = new URLSearchParams(
+      Object.entries(query).map(([key, value]) => [key, String(value)]),
+    ).toString();
+    return params ? "?" + params : "";
+  }
+  function tabFromUrl(url: string): [tabName, string[], YancyListQuery, string] {
+    const parsed = new URL(url, location.origin);
+    const path = parsed.pathname.slice(base.length) + parsed.search + parsed.hash;
+    const [rest, query, suffix] = splitPath(path);
+    const tab = rest.shift();
+    return [tab as "website" | "database", rest, query, suffix];
+  }
+
+  function splitPath(path: string): [string[], YancyListQuery, string] {
+    const url = new URL(location.origin + (path.startsWith("/") ? path : "/" + path));
+    const rest = url.pathname.replace(/^\//, "").split("/");
+    const query = Object.fromEntries(Array.from(url.searchParams.entries()).reverse());
+    return [rest, query, url.search + url.hash];
+  }
+
+  const [locationTab, locationRest, locationQuery, locationSuffix] = tabFromUrl(
     location.toString(),
   );
   history.replaceState(
-    { tab: locationTab, rest: locationRest, query: locationQuery },
+    { tab: locationTab, rest: locationRest, query: locationQuery, suffix: locationSuffix },
     "",
   );
 
@@ -45,6 +66,9 @@
   let currentTab: tabName = $state(locationTab || initialTab);
   let currentHref: string = $state("/");
   let currentSchema = $state(locationTab === "database" ? locationRest[0] : "");
+  let creatingItem = $state(
+    locationTab === "database" && locationRest.length === 2 && locationRest[1] === "new",
+  );
   let currentWebsitePath: string = $state(
     locationTab === "website" ? "/" + locationRest.join("/") : "/",
   );
@@ -52,12 +76,13 @@
   let currentQuery: YancyListQuery = $state(locationQuery);
 
   window.addEventListener("popstate", (e: PopStateEvent) => {
-    const { tab, rest, query } = e.state as {
+    const { tab, rest, query, suffix } = e.state as {
       tab: tabName;
       rest: string[];
       query: YancyListQuery;
+      suffix?: string;
     };
-    showTab(tab, rest, query);
+    showTab(tab, rest, query, suffix);
     e.preventDefault();
     e.stopPropagation();
   });
@@ -78,19 +103,20 @@
       (el.href.startsWith(base) || el.href.startsWith(location.origin + base))
     ) {
       // Internal navigation, hijack it!
-      const [tab, rest, query] = tabFromUrl(el.href);
+      const [tab, rest, query, suffix] = tabFromUrl(el.href);
       if (tab === "website" || tab === "database") {
-        navigateTab(tab, rest, query);
+        navigateTab(tab, rest, query, suffix);
         e.stopPropagation();
         e.preventDefault();
       }
     }
   });
 
-  function showTab(tab: tabName, rest: string[], query: YancyListQuery) {
+  function showTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
     currentTab = tab;
     if (tab === "database") {
       currentSchema = rest[0];
+      creatingItem = rest.length === 2 && rest[1] === "new";
       currentQuery = query;
     } else if (tab === "website") {
       currentWebsitePath = "/" + rest.join("/");
@@ -101,7 +127,9 @@
 
       // Need to wait for the contentEditor iframe to be rendered, then
       // we can navigate it.
-      tick().then(() => contentEditor?.navigate(currentWebsitePath));
+      tick().then(() =>
+        contentEditor?.navigate(previewHref(currentWebsitePath + suffix)),
+      );
     }
   }
 
@@ -109,18 +137,11 @@
     tab: tabName,
     rest: string[],
     query: YancyListQuery,
+    suffix = queryString(query),
   ): string {
     // Mess with history
     let stateHref = [tab, ...rest].join("/");
-    if (Object.keys(query).length > 0) {
-      stateHref +=
-        "?" +
-        new URLSearchParams(
-          Object.fromEntries(
-            Object.entries(query).map((k, v) => [k, v.toString()]),
-          ),
-        ).toString();
-    }
+    stateHref += suffix;
     if (stateHref === `${initialTab}/`) {
       stateHref = "";
     }
@@ -128,15 +149,15 @@
     return stateHref;
   }
 
-  function navigateTab(tab: tabName, rest: string[], query: YancyListQuery) {
-    const stateHref = tabHref(tab, rest, query);
+  function navigateTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
+    const stateHref = tabHref(tab, rest, query, suffix);
     if (tab === currentTab && stateHref === currentHref) {
       return;
     }
-    showTab(tab, rest, query);
+    showTab(tab, rest, query, suffix);
 
     console.log("navigateTab", { tab, rest, query }, stateHref);
-    history.pushState({ tab, rest, query }, "", stateHref);
+    history.pushState({ tab, rest, query: { ...query }, suffix }, "", stateHref);
     document.title = rest.join("/") + " " + tab + " " + originalTitle;
   }
 
@@ -168,7 +189,9 @@
       const bTitle = b[1].title?.toLowerCase() || b[0];
       return aTitle > bTitle ? 1 : aTitle < bTitle ? -1 : 0;
     });
-    currentSchema = databaseSchema[0][0];
+    if (!currentSchema && databaseSchema.length > 0) {
+      currentSchema = databaseSchema[0][0];
+    }
   });
 
   function databaseChanged(schema: string, row: { [key: string]: any }) {
@@ -185,11 +208,11 @@
       window.location.toString(),
     );
     const tab = "website";
-    const [rest, query] = splitPath(newLocation);
+    const [rest, query, suffix] = splitPath(newLocation);
     currentWebsitePath = "/" + rest.join("/");
-    const stateHref = tabHref(tab, rest, query);
+    const stateHref = tabHref(tab, rest, query, suffix);
     if (!window.location.toString().endsWith(stateHref)) {
-      history.replaceState({ tab, rest, query }, "", stateHref);
+      history.replaceState({ tab, rest, query, suffix }, "", stateHref);
     }
   }
 
@@ -224,6 +247,18 @@
   <aside>
     <Navigation layout="sidebar" class="h-full">
       <Navigation.Content>
+        {#if shortcuts.length > 0}
+          <Navigation.Group>
+            <Navigation.Label>Shortcuts</Navigation.Label>
+            <Navigation.Menu>
+              {#each shortcuts as shortcut (shortcut)}
+                <Navigation.TriggerAnchor href={shortcutHref(shortcut.url)}>
+                  <Navigation.TriggerText>{shortcut.label}</Navigation.TriggerText>
+                </Navigation.TriggerAnchor>
+              {/each}
+            </Navigation.Menu>
+          </Navigation.Group>
+        {/if}
         <Navigation.Group>
           <Navigation.Label>Website</Navigation.Label>
           <Navigation.Menu>
@@ -275,7 +310,9 @@
       {#if currentTab == "website"}
         <ContentEditor
           bind:this={contentEditor}
-          src="/"
+          src={locationTab === "website"
+            ? previewHref("/" + locationRest.join("/") + locationSuffix)
+            : "/"}
           storage={base + "/storage"}
           onNavigate={websiteChanged}
           onPageNotFound={pageNotFound}
@@ -285,6 +322,10 @@
           src={base}
           schema={currentSchema}
           query={currentQuery}
+          create={creatingItem}
+          oncreate={() =>
+            navigateTab("database", [currentSchema, "new"], currentQuery)}
+          onclose={() => navigateTab("database", [currentSchema], currentQuery)}
           onchange={databaseChanged}
         ></DatabaseEditor>
       {/if}

@@ -12,6 +12,6 @@
     %= javascript type => 'module', defer => '', src => '/editor/editor.es.js'
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" data-shortcuts="<%= stash('shortcuts_json') %>"></div>
   </body>
 </html>

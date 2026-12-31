@@ -103,6 +103,10 @@ helper 'yancy.model' => sub($c, $schema=undef) { $schema ? $model->schema($schem
 plugin 'Yancy::Plugin::Editor', {
   model => $model,
   storage => $storage,
+  shortcuts => [
+    { label => 'Manage news posts', url => '/yancy/database/news_posts' },
+    { label => 'Public news page', url => '/news' },
+  ],
 };
 ### /Mojolicious::Plugin::Yancy
 

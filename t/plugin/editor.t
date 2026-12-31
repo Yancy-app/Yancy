@@ -15,7 +15,7 @@ use Mojo::File qw( path );
 use Yancy::Model;
 use lib "".path( $Bin, '..', 'lib' );
 use Local::Test qw( init_backend );
-use Mojo::JSON qw( true false );
+use Mojo::JSON qw( from_json true false );
 use Mojolicious;
 
 local $ENV{MOJO_HOME} = path( $Bin, '..', 'share' );
@@ -33,6 +33,8 @@ subtest 'editor handles all routes under given root' => sub {
         ->text_is( title => 'Yancy Editor' )
         ->content_like(qr{Yancy\.base\s*=\s*"/yancy"}, 'contains base URL')
         ;
+      is_deeply( from_json( $t->tx->res->dom->at( '#app' )->attr( 'data-shortcuts' ) ), [],
+          'shortcuts default to an empty array' );
       $t->get_ok( '/yancy/website/about' )->status_is( 200 )
         ->text_is( title => 'Yancy Editor' )
         ->content_like(qr{Yancy\.base\s*=\s*"/yancy"}, 'contains base URL')
@@ -52,6 +54,72 @@ subtest 'editor handles all routes under given root' => sub {
         ->content_like( qr{/editor/iframe\.es\.js}, 'includes iframe script' )
         ->content_like( qr{data-yancy-not-found}, 'marks page as not found' );
     };
+};
+
+subtest 'shortcuts on a custom editor route' => sub {
+    my $shortcuts = [
+        { label => 'Blog Posts', url => '/custom/editor/database/blog_posts' },
+        { label => 'About "us" & <script>\'s', url => '/about?one=1&two=%22#section' },
+        { label => 'Caf' . chr( 0xe9 ), url => '/' },
+    ];
+    my $app = Mojolicious->new;
+    $app->plugin( 'Yancy::Plugin::Editor' => { model => $model } );
+    $app->plugin( 'Yancy::Plugin::Editor' => {
+        model => $model,
+        route => '/custom/editor',
+        shortcuts => $shortcuts,
+    } );
+    my $t = Test::Mojo->new( $app );
+    $t->get_ok( '/custom/editor/' )->status_is( 200 )
+        ->content_like( qr{data-shortcuts="\[\{&quot;}, 'JSON quotes are HTML escaped' );
+    my $dom = $t->tx->res->dom;
+    is_deeply( from_json( $dom->at( '#app' )->attr( 'data-shortcuts' ) ), $shortcuts,
+        'ordered shortcuts round-trip through the HTML attribute' );
+    is( $dom->find( 'script:not([src])' )->size, 1, 'label did not inject a script element' );
+    is( $dom->find( '#app' )->size, 1, 'one app element' );
+    $t->get_ok( '/yancy/' )->status_is( 200 );
+    is_deeply( from_json( $t->tx->res->dom->at( '#app' )->attr( 'data-shortcuts' ) ), [],
+        'shortcuts do not leak to another editor route' );
+};
+
+subtest 'invalid shortcuts are rejected at registration' => sub {
+    my @invalid = (
+        [ 'undefined config', undef ],
+        [ 'scalar config', 'shortcuts' ],
+        [ 'hash config', {} ],
+        [ 'undefined entry', [ undef ] ],
+        [ 'scalar entry', [ 'shortcut' ] ],
+        [ 'array entry', [ [] ] ],
+        [ 'missing label', [ { url => '/about' } ] ],
+        [ 'undefined label', [ { label => undef, url => '/about' } ] ],
+        [ 'empty label', [ { label => '', url => '/about' } ] ],
+        [ 'reference label', [ { label => [], url => '/about' } ] ],
+        [ 'missing URL', [ { label => 'About' } ] ],
+        [ 'undefined URL', [ { label => 'About', url => undef } ] ],
+        [ 'reference URL', [ { label => 'About', url => [] } ] ],
+        [ 'empty URL', [ { label => 'About', url => '' } ] ],
+        [ 'relative URL', [ { label => 'About', url => 'about' } ] ],
+        [ 'absolute URL', [ { label => 'About', url => 'https://example.com/' } ] ],
+        [ 'protocol-relative URL', [ { label => 'About', url => '//example.com/' } ] ],
+        [ 'invalid later entry', [ { label => 'Home', url => '/' }, { label => 'Bad', url => '//example.com/' } ] ],
+        [ 'backslash URL', [ { label => 'About', url => '/\\example.com/' } ] ],
+        [ 'newline URL', [ { label => 'About', url => "/about\npage" } ] ],
+        [ 'tab URL', [ { label => 'About', url => "/about\tpage" } ] ],
+        [ 'DEL URL', [ { label => 'About', url => "/about\x7f" } ] ],
+        [ 'C1 control URL', [ { label => 'About', url => "/about\x{85}" } ] ],
+        [ 'space URL', [ { label => 'About', url => '/about page' } ] ],
+        [ 'malformed percent escape', [ { label => 'About', url => '/about%2' } ] ],
+    );
+    for my $case ( @invalid ) {
+        my ( $name, $shortcuts ) = @$case;
+        my $app = Mojolicious->new;
+        my $ok = eval {
+            $app->plugin( 'Yancy::Plugin::Editor' => { model => $model, shortcuts => $shortcuts } );
+            1;
+        };
+        ok( !$ok, "$name rejected" );
+        like( $@, qr/Editor shortcut/i, "$name reports a shortcut configuration error" );
+    }
 };
 
 subtest 'non-default backend' => sub {
