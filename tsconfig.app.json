@@ -18,9 +18,9 @@
     "moduleDetection": "force"
   },
   "include": [
-    "lib/Yancy/Editor/**/*.ts",
-    "lib/Yancy/Editor/**/*.js",
-    "lib/Yancy/Editor/**/*.svelte"
+    "lib/Yancy/Editor/src/**/*.ts",
+    "lib/Yancy/Editor/src/**/*.js",
+    "lib/Yancy/Editor/src/**/*.svelte"
   ],
   "exclude": ["lib/Yancy/Editor/src/iframe*"]
 }
