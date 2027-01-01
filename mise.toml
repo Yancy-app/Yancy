@@ -8,10 +8,17 @@ PERL_LOCAL_LIB_ROOT = "{{config_root}}/local"
 PERL_MB_OPT = "--install_base '{{config_root}}/local'"
 PERL_MM_OPT = "INSTALL_BASE={{config_root}}/local"
 PERL5LIB = "{{config_root}}/local/lib/perl5:{{config_root}}/lib"
-PATH = "{{config_root}}/local/bin:{{env.PATH}}"
+_.path = ["{{config_root}}/local/bin"]
 
 [hooks]
-postinstall = "cpanm --notest --installdeps ."
+postinstall = '''
+set -e
+cpanm --notest Dist::Zilla
+authordeps=$(perl -S dzil authordeps --missing --cpanm-versions)
+if [ -n "$authordeps" ]; then cpanm --notest $authordeps; fi
+listdeps=$(perl -S dzil listdeps --author --missing --cpanm-versions)
+if [ -n "$listdeps" ]; then cpanm --notest $listdeps; fi
+'''
 enter = "test -f .git/hooks/pre-commit || hk install --mise"
 
 [tasks.test]
