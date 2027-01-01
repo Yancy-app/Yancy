@@ -244,7 +244,17 @@
   const uid = $props.id();
   let showLink = $state(false);
   let linkHref = $state("");
+  let linkFollowHref = $state("");
   let linkSelection = $state<{ from: number; to: number } | null>(null);
+
+  function isLocalLink(href: string) {
+    try {
+      const origin = new URL(href, document.baseURI).origin;
+      return origin !== "null" && origin === window.location.origin;
+    } catch {
+      return false;
+    }
+  }
 
   function captureLinkSelection() {
     const editor = editorState.editor;
@@ -254,10 +264,26 @@
     const { from, to } = editor.state.selection;
     linkSelection = { from, to };
     linkHref = editor.getAttributes("link").href ?? "";
+    linkFollowHref = linkHref;
   }
 
   const linkPopover = usePopover({
     id: uid,
+    positioning: {
+      placement: "bottom-start",
+      getAnchorElement() {
+        const editor = editorState.editor;
+        const selection = linkSelection;
+        if (!editor || !selection) return null;
+        return {
+          contextElement: editor.view.dom,
+          getBoundingClientRect() {
+            const { left, right, top, bottom } = editor.view.coordsAtPos(selection.to);
+            return DOMRect.fromRect({ x: left, y: top, width: right - left, height: bottom - top });
+          },
+        };
+      },
+    },
     onOpenChange(details) {
       showLink = details.open;
       if (details.open) {
@@ -271,6 +297,9 @@
             .chain()
             .focus()
             .setTextSelection($state.snapshot(linkSelection));
+          if (linkSelection.from === linkSelection.to) {
+            chain.extendMarkRange("link");
+          }
           if (!linkHref) {
             chain.unsetLink().run();
           } else {
@@ -482,6 +511,16 @@
                   }}
                   class="btn preset-filled-primary-500">Apply</button
                 >
+                {#if linkFollowHref}
+                  <a
+                    href={linkFollowHref}
+                    target={detachToolbar && isLocalLink(linkFollowHref)
+                      ? "_self"
+                      : "_blank"}
+                    rel="noopener noreferrer"
+                    class="btn preset-tonal">Follow link</a
+                  >
+                {/if}
                 <button
                   type="button"
                   class="btn preset-tonal"
