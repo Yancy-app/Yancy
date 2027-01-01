@@ -4,7 +4,7 @@
       "Doug Bell <preaction@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.036, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "perl_5"
    ],
@@ -40,7 +40,7 @@
             "File::Spec::Functions" : "0",
             "FindBin" : "0",
             "JSON::Validator" : "5.00",
-            "Mojolicious" : "9.48",
+            "Mojolicious" : "9.57",
             "Mojolicious::Plugin::I18N" : "1.6",
             "Mojolicious::Plugin::OpenAPI" : "5.00",
             "Role::Tiny" : "2.000001",
@@ -202,7 +202,7 @@
       "William Lindley <wlindley@wlindley.com>",
       "Wojtek Ba\u017cant <wojciech.bazant+ebi@gmail.com>"
    ],
-   "x_generated_by_perl" : "v5.42.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.85",
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.87",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
