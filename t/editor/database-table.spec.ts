@@ -83,6 +83,26 @@ describe("DatabaseTable", () => {
     expect(headers.at(0)).toHaveTextContent(/name/);
   });
 
+  test("orders default columns by x-order, then name", async () => {
+    render(DatabaseTable, {
+      schema: {
+        properties: {
+          zebra: { type: "string" },
+          invalid: null as any,
+          second: { type: "string", "x-order": 2 },
+          beta: { type: "string", "x-order": 0 },
+          alpha: { type: "string", "x-order": 0 },
+          aardvark: { type: "string" },
+        },
+      },
+      src: "/api/schema",
+    });
+    const headers = await screen.findAllByRole("columnheader");
+    expect(headers.map((header) => header.textContent?.trim())).toEqual([
+      "alpha", "beta", "second", "aardvark", "zebra",
+    ]);
+  });
+
   describe("pagination", () => {
     test("disabled when only one page", async () => {
       render(DatabaseTable, {

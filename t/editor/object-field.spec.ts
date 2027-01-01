@@ -38,7 +38,7 @@ describe("ObjectField", () => {
         },
         first: {
           type: "string",
-          "x-order": 1,
+          "x-order": 0,
         },
         middle: {
           type: "string",

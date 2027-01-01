@@ -30,16 +30,17 @@ test("shows the selected preview item", async () => {
   const { rerender } = render(ContentEditor, {
     src: "/first",
     storage: "/storage",
-    previewItems: ["/first", "/second"],
+    previewItems: [{ path: "/first", label: "First" }, { path: "/second", label: "Second" }],
     previewItem: "/first",
+    previewLabel: "First",
     onSelectItem,
   });
 
   const picker = screen.getByRole("combobox", { name: "Preview item" }) as HTMLInputElement;
   expect(picker.tagName).toBe("INPUT");
-  expect(picker.value).toBe("/first");
-  await rerender({ previewItem: "/second" });
-  expect(picker.value).toBe("/second");
+  expect(picker.value).toBe("First");
+  await rerender({ previewItem: "/second", previewLabel: "Second" });
+  expect(picker.value).toBe("Second");
   expect(onSelectItem).not.toHaveBeenCalled();
 });
 

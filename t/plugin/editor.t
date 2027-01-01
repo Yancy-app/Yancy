@@ -309,6 +309,8 @@ sub exercise_preview {
         params => encode_json( { filter => { slug => { -like => 'allow%', -bogus => 'x' } } } ),
     } );
     my $model = Yancy::Model->new( backend => $backend, schema => $schema );
+    my $article_schema = $model->schema( 'articles' )->json_schema;
+    $article_schema->{ 'x-list-columns' } = [ 'slug' ];
     my $app = Mojolicious->new;
     $app->plugin( 'Yancy::Plugin::Editor' => { model => $model, route => '/custom/editor' } );
     my $t = Test::Mojo->new( $app );
@@ -318,9 +320,9 @@ sub exercise_preview {
     is scalar( $t->tx->res->json->{ items }->@* ), 10, 'filter applies before hard 10-item limit';
     ok !grep( { $_->{ status } ne 'public' || exists $_->{ secret } } $t->tx->res->json->{ items }->@* ),
         'all returned items respect filter and omit passwords';
-    $t->get_ok( "$url?search=needle" )->status_is( 200 )->json_is( '/total' => 2 );
-    is_deeply [ sort map { $_->{ id } } $t->tx->res->json->{ items }->@* ], [ 14, 15 ],
-        'OR search matches both placeholder fields without bypassing overlapping filter';
+    $t->get_ok( "$url?search=needle" )->status_is( 200 )->json_is( '/total' => 1 );
+    is_deeply [ sort map { $_->{ id } } $t->tx->res->json->{ items }->@* ], [ 14 ],
+        'search matches only the first list column and keeps the page filter';
     $t->get_ok( "$url?search=deny" )->status_is( 200 )->json_is( '/total' => 0 )->json_is( '/items' => [] );
     $t->get_ok( "$url?search=15" )->status_is( 200 )->json_is( '/total' => 1 )->json_is( '/items/0/id' => 15 );
     $t->get_ok( "$url?search=secretword" )->status_is( 200 )->json_is( '/total' => 0 );
@@ -336,6 +338,7 @@ sub exercise_preview {
     $t->get_ok( '/custom/editor/api-preview/999' )->status_is( 404 );
     $t->get_ok( '/custom/editor/api-preview/43' )->status_is( 500 )->json_is( '/error' => 'Unable to load preview items' );
     $t->get_ok( '/custom/editor/api-preview/45?search=allow' )->status_is( 500 )->json_is( '/error' => 'Unable to load preview items' );
+    $article_schema->{ 'x-list-columns' } = [ 'number' ];
     $t->get_ok( '/custom/editor/api-preview/46?search=15' )->status_is( 200 )->json_is( '/total' => 1 )->json_is( '/items/0/id' => 15 );
     $t->get_ok( '/custom/editor/api-preview/46?search=015.0' )->status_is( 200 )->json_is( '/total' => 1 );
     $t->get_ok( '/custom/editor/api-preview/46?search=15.5' )->status_is( 200 )->json_is( '/total' => 0 );
@@ -344,6 +347,7 @@ sub exercise_preview {
     $t->get_ok( '/custom/editor/api-preview/47' )->status_is( 500 );
     $t->get_ok( '/custom/editor/api-preview/48' )->status_is( 500 );
     $t->get_ok( '/custom/editor/api-preview/49' )->status_is( 500 );
+    $article_schema->{ 'x-list-columns' } = [ 'active' ];
     $t->get_ok( '/custom/editor/api-preview/50?search=allow' )->status_is( 200 )->json_is( '/total' => 0 );
     $t->get_ok( '/custom/editor/api-preview/51?search=TRUE' )->status_is( 200 )->json_is( '/total' => 12 );
     $t->get_ok( '/custom/editor/api-preview/51?search=False' )->status_is( 200 )->json_is( '/total' => 13 );
@@ -351,4 +355,25 @@ sub exercise_preview {
     $t->get_ok( '/custom/editor/api-preview/52' )->status_is( 200 )->json_is( '/total' => 1 )
         ->json_is( '/items/0/slug' => 'valid' );
     $t->get_ok( '/custom/editor/api-preview/53' )->status_is( 500 );
+
+    $article_schema->{ 'x-list-columns' } = [ 'title', 'slug' ];
+    $t->get_ok( '/custom/editor/api-preview/44?search=needle' )->status_is( 200 )
+        ->json_is( '/label_field' => 'title' )->json_is( '/total' => 1 );
+    is_deeply [ sort map { $_->{ id } } $t->tx->res->json->{ items }->@* ], [ 15 ],
+        'search ignores a matching URL field and keeps the page filter';
+    delete $article_schema->{ 'x-list-columns' };
+    $article_schema->{ properties }{ title }{ 'x-order' } = 0;
+    $t->get_ok( '/custom/editor/api-preview/44?search=needle' )->status_is( 200 )
+        ->json_is( '/label_field' => 'title' )->json_is( '/total' => 1 );
+    $article_schema->{ 'x-list-columns' } = [ 'active' ];
+    $t->get_ok( '/custom/editor/api-preview/44?search=1' )->status_is( 200 )
+        ->json_is( '/label_field' => 'active' )->json_is( '/total' => 12 );
+    $t->get_ok( '/custom/editor/api-preview/44?search=0' )->status_is( 200 )
+        ->json_is( '/total' => 0 );
+    delete $article_schema->{ 'x-list-columns' };
+    $article_schema->{ properties }{ aardvark } = true;
+    $t->get_ok( '/custom/editor/api-preview/44?search=needle' )->status_is( 200 )
+        ->json_is( '/label_field' => 'title' )->json_is( '/total' => 1 );
+    delete $article_schema->{ properties }{ aardvark };
+    delete $article_schema->{ properties }{ title }{ 'x-order' };
 }

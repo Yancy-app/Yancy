@@ -15,8 +15,8 @@ function artistPage(): Page {
   };
 }
 
-function listResponse(items: Record<string, unknown>[], total = items.length): Response {
-  return new Response(JSON.stringify({ items, offset: 0, total }), {
+function listResponse(items: Record<string, unknown>[], total = items.length, label_field?: string): Response {
+  return new Response(JSON.stringify({ items, offset: 0, total, label_field }), {
     headers: { "Content-Type": "application/json" },
   });
 }
@@ -28,16 +28,19 @@ afterEach(() => {
 
 test("open loads paths and exposes the page", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(() =>
-    Promise.resolve(listResponse([{ slug: "first" }, { slug: "second" }])),
+    Promise.resolve(listResponse([{ slug: "first", name: "First Artist" }, { slug: "second", name: "Second Artist" }], 2, "name")),
   );
   const preview = new PreviewItems("/yancy");
 
   const paths = await preview.open(artistPage());
 
   expect(paths).toEqual(["/artist/first", "/artist/second"]);
-  expect(preview.items).toEqual(paths);
+  expect(preview.items).toEqual([
+    { path: "/artist/first", label: "First Artist" },
+    { path: "/artist/second", label: "Second Artist" },
+  ]);
+  expect(preview.labelFor("/artist/first")).toBe("First Artist");
   expect(preview.available).toBe(true);
-  expect(preview.prefix).toBe("/artist/");
 });
 
 test("open rejects a page without a schema", async () => {
@@ -56,7 +59,7 @@ test("search debounces and reports the matching paths", async () => {
   preview.search("second");
   expect(fetch.mock.calls.length).toBe(callsAfterOpen);
 
-  await vi.waitFor(() => expect(preview.items).toEqual(["/artist/second"]), { timeout: 2000 });
+  await vi.waitFor(() => expect(preview.items).toEqual([{ path: "/artist/second", label: "/artist/second" }]), { timeout: 2000 });
   expect(String(fetch.mock.calls[callsAfterOpen][0])).toContain("search=second");
   expect(preview.loading).toBe(false);
 });
@@ -79,11 +82,11 @@ test("ignores an older search response", async () => {
   await vi.advanceTimersByTimeAsync(200);
   preview.search("fast");
   await vi.advanceTimersByTimeAsync(200);
-  expect(preview.items).toEqual(["/artist/fast"]);
+  expect(preview.items).toEqual([{ path: "/artist/fast", label: "/artist/fast" }]);
 
   releaseSlow();
   await vi.advanceTimersByTimeAsync(0);
-  expect(preview.items).toEqual(["/artist/fast"]);
+  expect(preview.items).toEqual([{ path: "/artist/fast", label: "/artist/fast" }]);
 });
 
 test("reset clears the current page", async () => {
@@ -111,7 +114,33 @@ test("restore loads one exact item", async () => {
   expect(urls).toHaveLength(1);
   expect(urls[0]).toContain("values=");
   expect(preview.available).toBe(true);
-  expect(preview.items).toEqual(["/artist/second"]);
+  expect(preview.items).toEqual([{ path: "/artist/second", label: "/artist/second" }]);
+});
+
+test("restore keeps the active page and survives a picker search", async () => {
+  vi.useFakeTimers();
+  let finishRestore!: (response: Response) => void;
+  const pending = new Promise<Response>((resolve) => { finishRestore = resolve; });
+  const urls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation((input: RequestInfo | URL) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes("values=")) return pending;
+    return Promise.resolve(listResponse([{ slug: "first", name: "First" }], 1, "name"));
+  });
+  const preview = new PreviewItems("/yancy");
+  const active = artistPage();
+  await preview.open(active);
+  const other = { ...active, page_id: 43, pattern: "/artist/:id" };
+  const restoring = preview.restore("/artist/second", [other, active], () => true);
+  preview.search("");
+  await vi.advanceTimersByTimeAsync(200);
+  finishRestore(listResponse([{ slug: "second", name: "Second" }], 1, "name"));
+  await restoring;
+  expect(urls.find((url) => url.includes("values="))).toContain("/api-preview/42");
+  expect(preview.labelFor("/artist/second")).toBe("Second");
+  expect(preview.items).toEqual([{ path: "/artist/first", label: "First" }]);
+  expect(preview.page).toEqual(active);
 });
 
 test("restore ignores an item that does not match", async () => {

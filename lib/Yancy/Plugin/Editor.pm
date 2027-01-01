@@ -244,7 +244,21 @@ sub _preview_result ( $self, $c ) {
     my $filter = exists $params->{ filter } ? $params->{ filter } : {};
     die 'Invalid page filter' unless ref $filter eq 'HASH' || ref $filter eq 'ARRAY';
 
-    my $properties = $schema->json_schema->{ properties };
+    my $json_schema = $schema->json_schema;
+    my $properties = $json_schema->{ properties };
+    my @columns = ref $json_schema->{ 'x-list-columns' } eq 'ARRAY'
+        ? $json_schema->{ 'x-list-columns' }->@*
+        : sort {
+            ( defined $properties->{ $a }{ 'x-order' } ? 0 : 1 ) <=> ( defined $properties->{ $b }{ 'x-order' } ? 0 : 1 )
+                || ( $properties->{ $a }{ 'x-order' } // 0 ) <=> ( $properties->{ $b }{ 'x-order' } // 0 )
+                || $a cmp $b
+        } grep { ref $properties->{ $_ } eq 'HASH' } keys %$properties;
+    @columns = grep { defined $_ && !ref $_ && ref $properties->{ $_ } eq 'HASH' } @columns;
+    my $label_field = $columns[ 0 ];
+    if ( !defined $label_field || ref $label_field || ref $properties->{ $label_field } ne 'HASH'
+        || ( $properties->{ $label_field }{ format } // '' ) eq 'password' ) {
+        $label_field = undef;
+    }
     my %seen;
     my @fields = grep { !$seen{ $_ }++ } ( ( $page->{ pattern } // '' ) =~ /:(\w+)/g );
     my @usable;
@@ -283,15 +297,15 @@ sub _preview_result ( $self, $c ) {
     my $search = $c->param( 'search' ) // '';
     if ( length $search ) {
         my @conditions;
-        for my $field ( @fields ) {
+        for my $field ( defined $label_field ? ( $label_field ) : () ) {
             my $prop = $properties->{ $field };
             next if ( $prop->{ format } // '' ) eq 'password';
             my $type = $prop->{ type } // 'string';
             if ( is_type( $type, 'string' ) ) {
                 push @conditions, { $field => { -like => "%$search%" } };
             }
-            elsif ( is_type( $type, 'boolean' ) && $search =~ /\A(?:true|false)\z/i ) {
-                push @conditions, { ( lc( $search ) eq 'true' ? '-bool' : '-not_bool' ) => $field };
+            elsif ( is_type( $type, 'boolean' ) && $search =~ /\A(?:true|false|0|1)\z/i ) {
+                push @conditions, { ( lc( $search ) eq 'true' || $search eq '1' ? '-bool' : '-not_bool' ) => $field };
             }
             elsif ( ( is_type( $type, 'number' ) || is_type( $type, 'integer' ) )
                 && $search =~ /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\z/ ) {
@@ -301,10 +315,11 @@ sub _preview_result ( $self, $c ) {
                 push @conditions, { $field => $number };
             }
         }
-        return { items => [], total => 0 } unless @conditions;
+        return { items => [], total => 0, label_field => $label_field } unless @conditions;
         $filter = { -and => [ $filter, { -or => \@conditions } ] };
     }
     my $result = $schema->list( $filter, { limit => 10 } );
+    $result->{ label_field } = $label_field;
     $result->{ items } = [ map {
         my $item = $_;
         +{ map { $_ => $item->{ $_ } }

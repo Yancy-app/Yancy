@@ -21,14 +21,14 @@ async function mockArtists(page: Page, items: Array<{ slug?: string }> = [{ slug
     const slug = values ? JSON.parse(values).slug : undefined;
     const matches = slug !== undefined ? items.filter((item) => item.slug === slug)
       : search ? items.filter((item) => item.slug?.toLowerCase().includes(search)) : items;
-    return route.fulfill({ json: { items: matches.slice(0, 10), total: matches.length } });
+    return route.fulfill({ json: { items: matches.slice(0, 10), total: matches.length, label_field: "slug" } });
   });
   await page.reload();
 }
 async function choosePreviewItem(page: Page, path: string) {
   const picker = page.getByRole("combobox", { name: "Preview item" });
   await picker.fill(path.split("/").at(-1) ?? "");
-  await page.getByRole("option", { name: path, exact: true }).click();
+  await page.getByRole("option", { name: path.split("/").at(-1), exact: true }).click();
 }
 
 test.describe("inline content editor", () => {
@@ -261,7 +261,7 @@ test.describe("inline content editor", () => {
       await choosePreviewItem(page, "/artist/artist-20");
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/artist-20");
       await page.reload();
-      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("/artist/artist-20");
+      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("artist-20");
     });
 
     test("restores the exact item when ten other slugs contain its value", async ({ page }) => {
@@ -270,7 +270,7 @@ test.describe("inline content editor", () => {
         { slug: "artist-20" },
       ]);
       await page.goto("/yancy/website/artist/artist-20");
-      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("/artist/artist-20", { timeout: 3000 });
+      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("artist-20", { timeout: 3000 });
     });
 
     test("searches with the typed value, not the whole displayed path", async ({ page }) => {
@@ -340,7 +340,7 @@ test.describe("inline content editor", () => {
       await picker.fill("broken");
       await expect(page.getByText("Could not load preview items. Try again.")).toBeVisible();
       await picker.fill("second");
-      await expect(page.getByRole("option", { name: "/artist/second-artist" })).toBeVisible();
+      await expect(page.getByRole("option", { name: "second-artist" })).toBeVisible();
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
     });
 
@@ -375,7 +375,7 @@ test.describe("inline content editor", () => {
         json: { items: [{ id: "different" }], offset: 0, total: 1 },
       }));
       await page.goto("/yancy/website/artist/second-artist");
-      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("/artist/second-artist", { timeout: 3000 });
+      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("second-artist", { timeout: 3000 });
     });
 
     test("keeps the chosen item available after reload", async ({ page }) => {
@@ -385,7 +385,7 @@ test.describe("inline content editor", () => {
       await choosePreviewItem(page, "/artist/second-artist");
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/second-artist");
       await page.reload();
-      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("/artist/second-artist", { timeout: 3000 });
+      await expect(page.getByRole("combobox", { name: "Preview item" })).toHaveValue("second-artist", { timeout: 3000 });
     });
 
     test("does not switch preview items while a save is pending", async ({ page }) => {
@@ -410,12 +410,12 @@ test.describe("inline content editor", () => {
         await editor.websiteTabPanel.getByText("artist-page").click();
         await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
         const picker = page.getByRole("combobox", { name: "Preview item" });
-        await expect(picker).toHaveValue("/artist/first-artist");
+        await expect(picker).toHaveValue("first-artist");
         await editor.websiteDocument.locator('y-block[name="landing"] [contenteditable="true"]').fill("Unsaved edit");
         await saving;
         await choosePreviewItem(page, "/artist/second-artist");
         await expect(page.getByText("Please resolve any unsaved changes before leaving this page.")).toBeVisible();
-        await expect(picker).toHaveValue("/artist/first-artist");
+        await expect(picker).toHaveValue("first-artist");
         await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
         release();
         await expect(page.getByRole("status").first()).toContainText("Saved");
@@ -426,6 +426,54 @@ test.describe("inline content editor", () => {
       }
     });
 
+    test("shows and searches list-column labels while navigating by path", async ({ page }) => {
+      await mockArtists(page);
+      await page.route("**/yancy/api-preview/*", (route) => {
+        const url = new URL(route.request().url());
+        const search = url.searchParams.get("search")?.toLowerCase();
+        const values = url.searchParams.get("values");
+        const artists = [
+          { slug: "first-artist", name: "Alice Example" },
+          { slug: "second-artist", name: "Bob Example" },
+        ];
+        const matches = values ? artists.filter((item) => item.slug === JSON.parse(values).slug)
+          : search ? artists.filter((item) => item.name.toLowerCase().includes(search)) : artists;
+        return route.fulfill({ json: { items: matches, total: matches.length, label_field: "name" } });
+      });
+      const editor = new EditorPage(page);
+      await editor.websiteTabPanel.getByText("artist-page").click();
+      const picker = page.getByRole("combobox", { name: "Preview item" });
+      await expect(picker).toHaveValue("Alice Example");
+      const label = page.getByText("Preview item", { exact: true });
+      const labelBox = await label.boundingBox();
+      const inputBox = await picker.boundingBox();
+      expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(inputBox!.x);
+      expect(Math.abs(labelBox!.y - inputBox!.y)).toBeLessThan(inputBox!.height);
+      await picker.fill("Bob");
+      await expect(page.getByRole("option", { name: "Bob Example" })).toBeVisible();
+      await picker.press("Enter");
+      await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/second-artist");
+      await expect(picker).toHaveValue("Bob Example");
+      await page.reload();
+      await expect(picker).toHaveValue("Bob Example");
+    });
+
+    test("loads the label for an uncached item reached inside the iframe", async ({ page }) => {
+      await mockArtists(page);
+      await page.route("**/yancy/api-preview/*", (route) => {
+        const values = new URL(route.request().url()).searchParams.get("values");
+        const artists = Array.from({ length: 12 }, (_, i) => ({ slug: `artist-${i}`, name: `Artist ${i}` }));
+        const items = values ? artists.filter((item) => item.slug === JSON.parse(values).slug) : artists.slice(0, 10);
+        return route.fulfill({ json: { items, total: items.length, label_field: "name" } });
+      });
+      const editor = new EditorPage(page);
+      await editor.websiteTabPanel.getByText("artist-page").click();
+      const picker = page.getByRole("combobox", { name: "Preview item" });
+      await expect(picker).toHaveValue("Artist 0");
+      await editor.websiteDocument.locator("body").evaluate(() => { window.location.href = "/artist/artist-11"; });
+      await expect(picker).toHaveValue("Artist 11");
+    });
+
     test("filters preview items and selects with the keyboard", async ({ page }) => {
       await mockArtists(page);
       const editor = new EditorPage(page);
@@ -433,12 +481,12 @@ test.describe("inline content editor", () => {
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
       const picker = page.getByRole("combobox", { name: "Preview item" });
       await picker.fill("SECOND");
-      await expect(page.getByRole("option", { name: "/artist/second-artist" })).toBeVisible();
-      await expect(page.getByRole("option", { name: "/artist/first-artist" })).toHaveCount(0);
+      await expect(page.getByRole("option", { name: "second-artist" })).toBeVisible();
+      await expect(page.getByRole("option", { name: "first-artist" })).toHaveCount(0);
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
       await picker.press("Enter");
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/second-artist");
-      await expect(picker).toHaveValue("/artist/second-artist");
+      await expect(picker).toHaveValue("second-artist");
     });
 
     test("shows no matches and restores the selected item on Escape", async ({ page }) => {
@@ -452,7 +500,7 @@ test.describe("inline content editor", () => {
       await expect(page.getByRole("option")).toHaveCount(0);
       await page.evaluate(() => new Promise(requestAnimationFrame));
       await picker.press("Escape");
-      await expect(picker).toHaveValue("/artist/first-artist");
+      await expect(picker).toHaveValue("first-artist");
       await expect(picker).toHaveAttribute("aria-expanded", "false");
       await expect(editor.websiteFrame).toHaveAttribute("src", "/artist/first-artist");
     });

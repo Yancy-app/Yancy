@@ -181,7 +181,7 @@
     } else if (tab === "website") {
       currentWebsitePath = "/" + rest.join("/");
       console.log("contentEditor", currentWebsitePath);
-      if (!preview.items.length) restorePreview(currentWebsitePath);
+      if (!preview.hasLabel(currentWebsitePath)) restorePreview(currentWebsitePath);
 
       // Need to wait for the contentEditor iframe to be rendered, then
       // we can navigate it.
@@ -368,10 +368,8 @@
     const tab = "website";
     const [rest, query, suffix] = splitPath(newLocation);
     currentWebsitePath = "/" + rest.join("/");
-    if (!preview.matches(currentWebsitePath)) {
-      preview.reset();
-      restorePreview(currentWebsitePath);
-    }
+    if (!preview.matches(currentWebsitePath)) preview.reset();
+    if (!preview.hasLabel(currentWebsitePath)) restorePreview(currentWebsitePath);
     const stateHref = tabHref(tab, rest, query, suffix);
     if (!window.location.toString().endsWith(stateHref)) {
       currentHistoryState = { tab, rest, query, suffix, yancyIndex: historyIndex };
@@ -488,7 +486,8 @@
           onPageNotFound={pageNotFound}
           previewItems={preview.items}
           previewAvailable={preview.available}
-          previewPrefix={preview.prefix}
+          previewLabel={preview.labelFor(currentWebsitePath)}
+
           previewLoading={preview.loading}
           previewError={preview.error}
           previewItem={currentWebsitePath}

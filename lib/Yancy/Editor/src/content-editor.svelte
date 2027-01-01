@@ -11,6 +11,7 @@
   import { CheckIcon, ChevronDownIcon, ListTreeIcon, LoaderPinwheelIcon } from "@lucide/svelte";
   import { Combobox, Menu, Portal, useListCollection } from "@skeletonlabs/skeleton-svelte";
   import { untrack } from "svelte";
+  import type { PreviewItem } from "./preview-items.svelte";
 
   let {
     src = "/",
@@ -20,7 +21,7 @@
     onPageNotFound = () => {},
     previewItems = [],
     previewAvailable,
-    previewPrefix = "",
+    previewLabel = "",
     previewLoading = false,
     previewError = "",
     previewItem = "",
@@ -32,20 +33,20 @@
     api?: string;
     onNavigate: (newLocation: string) => void;
     onPageNotFound: (path: string) => void;
-    previewItems?: string[];
+    previewItems?: PreviewItem[];
     previewAvailable?: boolean;
-    previewPrefix?: string;
+    previewLabel?: string;
     previewLoading?: boolean;
     previewError?: string;
     previewItem?: string;
     onSearchItems?: (search: string) => void;
     onSelectItem?: (path: string) => void;
   } = $props();
-  let previewInput = $derived(previewItem);
+  let previewInput = $derived(previewLabel || previewItem);
   let previewCollection = $derived(useListCollection({
     items: previewItems,
-    itemToString: (item: string) => item,
-    itemToValue: (item: string) => item,
+    itemToString: (item: PreviewItem) => item.label,
+    itemToValue: (item: PreviewItem) => item.path,
   }));
 
   type PendingSave = {
@@ -312,33 +313,31 @@
           onInputValueChange={(event) => {
             if (event.reason === "input-change") {
               previewInput = event.inputValue;
-              // The input shows the full path, but the API searches only placeholder fields.
-              const search = previewPrefix && event.inputValue.startsWith(previewPrefix)
-                ? event.inputValue.slice(previewPrefix.length)
-                : event.inputValue;
-              onSearchItems(search);
+              onSearchItems(event.inputValue);
             }
           }}
           onOpenChange={(event) => {
-            if (!event.open) previewInput = previewItem;
+            if (!event.open) previewInput = previewLabel || previewItem;
             else if (event.reason !== "input-change") onSearchItems("");
           }}
           onValueChange={(event) => {
-            previewInput = previewItem;
+            previewInput = previewLabel || previewItem;
             if (event.value[0] && event.value[0] !== previewItem) onSelectItem(event.value[0]);
           }}
         >
-          <Combobox.Label>Preview item</Combobox.Label>
-          <Combobox.Control>
-            <Combobox.Input />
-            <Combobox.Trigger />
-          </Combobox.Control>
+          <div class="flex items-center gap-2">
+            <Combobox.Label>Preview item</Combobox.Label>
+            <Combobox.Control>
+              <Combobox.Input />
+              <Combobox.Trigger />
+            </Combobox.Control>
+          </div>
           <Portal>
             <Combobox.Positioner>
               <Combobox.Content class="z-50" aria-busy={previewLoading}>
-                {#each previewItems as item (item)}
+                {#each previewItems as item (item.path)}
                   <Combobox.Item {item}>
-                    <Combobox.ItemText>{item}</Combobox.ItemText>
+                    <Combobox.ItemText>{item.label}</Combobox.ItemText>
                     <Combobox.ItemIndicator />
                   </Combobox.Item>
                 {:else}

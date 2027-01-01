@@ -4,8 +4,10 @@ type YancyList<T> = {
   items: T[];
   offset: number;
   total: number;
+  label_field?: string | null;
 };
 type Item = Record<string, unknown>;
+export type PreviewItem = { path: string; label: string };
 
 /**
  * Get the schema name attached to a page.
@@ -45,7 +47,7 @@ async function loadPaths(
   signal?: AbortSignal,
   search?: string,
   values?: Record<string, string>,
-): Promise<string[]> {
+): Promise<PreviewItem[]> {
   if (!pageSchema(page)) throw new Error("No schema attached");
   const url = new URL(base + "/api-preview/" + encodeURIComponent(page.page_id), location.origin);
   if (search) url.searchParams.set("search", search);
@@ -57,14 +59,18 @@ async function loadPaths(
   const items = list.items;
   if (!items.length && search === undefined && !values) throw new Error("No items found");
   const keys = placeholderKeys(page);
-  const paths = items.filter((item) => keys.every((key) => {
-    const value = item[key];
-    return value != null && typeof value !== "object" && String(value) !== "";
-  })).map((item) => page.pattern.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(item[key]))));
-  if (!paths.length && items.length && search === undefined && !values) {
+  const paths = new Map<string, PreviewItem>();
+  for (const item of items) {
+    if (!keys.every((key) => item[key] != null && typeof item[key] !== "object" && String(item[key]) !== "")) continue;
+    const path = page.pattern.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(String(item[key])));
+    const value = list.label_field ? item[list.label_field] : undefined;
+    const label = value != null && typeof value !== "object" && String(value) !== "" ? String(value) : path;
+    if (!paths.has(path)) paths.set(path, { path, label });
+  }
+  if (!paths.size && items.length && search === undefined && !values) {
     throw new Error("No items have the required fields");
   }
-  return [...new Set(paths)];
+  return [...paths.values()];
 }
 
 /**
@@ -74,7 +80,8 @@ async function loadPaths(
  * the editor component only handles navigation.
  */
 export class PreviewItems {
-  items = $state<string[]>([]);
+  items = $state<PreviewItem[]>([]);
+  private labels = $state<Record<string, string>>({});
   page = $state<Page | undefined>();
   loading = $state(false);
   error = $state("");
@@ -93,9 +100,16 @@ export class PreviewItems {
     return this.page !== undefined;
   }
 
-  /** The static part of the pattern before the first placeholder. */
-  get prefix(): string {
-    return this.page ? this.page.pattern.slice(0, this.page.pattern.search(/:\w+/)) : "";
+  hasLabel(path: string): boolean {
+    return Object.hasOwn(this.labels, path);
+  }
+
+  labelFor(path: string): string {
+    return this.labels[path] ?? path;
+  }
+
+  private remember(items: PreviewItem[]): void {
+    for (const item of items) this.labels[item.path] = item.label;
   }
 
   /** True when the current page matches the given path. */
@@ -105,21 +119,26 @@ export class PreviewItems {
 
   /** Forget the current page and its items. */
   reset(): void {
+    this.restoreGeneration++;
     this.cancelSearch();
     this.page = undefined;
     this.items = [];
+    this.labels = {};
   }
 
   /** Open a placeholder page and load its first 10 items. */
   async open(page: Page, signal?: AbortSignal): Promise<string[]> {
-    const paths = await loadPaths(this.base, page, signal);
+    const items = await loadPaths(this.base, page, signal);
+    this.restoreGeneration++;
     this.cancelSearch();
     this.page = page;
-    this.items = paths;
-    return paths;
+    this.labels = {};
+    this.remember(items);
+    this.items = items;
+    return items.map((item) => item.path);
   }
 
-  /** Search the placeholder fields. Debounced; older searches are ignored. */
+  /** Search preview items. Debounced; older searches are ignored. */
   search(text: string): void {
     this.cancelSearch();
     const page = this.page;
@@ -130,8 +149,11 @@ export class PreviewItems {
     this.items = [];
     this.searchTimer = setTimeout(async () => {
       try {
-        const paths = await loadPaths(this.base, page, request.signal, text);
-        if (generation === this.searchGeneration) this.items = paths;
+        const items = await loadPaths(this.base, page, request.signal, text);
+        if (generation === this.searchGeneration) {
+          this.remember(items);
+          this.items = items;
+        }
       } catch (error) {
         if (generation === this.searchGeneration) {
           console.error("Could not search preview items", error);
@@ -150,7 +172,8 @@ export class PreviewItems {
   async restore(path: string, pages: Page[], isCurrent: () => boolean): Promise<void> {
     const restoreGeneration = ++this.restoreGeneration;
     if (pages.some((page) => page.pattern === path && !/:\w+/.test(page.pattern))) return;
-    for (const page of pages) {
+    const activePage = this.page && this.matches(path) ? this.page : undefined;
+    for (const page of activePage ? [activePage] : pages) {
       if (!pageSchema(page) || !/:\w+/.test(page.pattern)) continue;
       const pattern = page.pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/:\w+/g, "([^/]+)");
       const match = new RegExp(`^${pattern}$`).exec(path);
@@ -164,11 +187,14 @@ export class PreviewItems {
       }
       if (!valid) continue;
       try {
-        const paths = await loadPaths(this.base, page, undefined, undefined, values);
+        const items = await loadPaths(this.base, page, undefined, undefined, values);
         if (restoreGeneration !== this.restoreGeneration || !isCurrent()) return;
-        if (paths.includes(path)) {
-          this.page = page;
-          this.items = paths;
+        if (items.some((item) => item.path === path)) {
+          this.remember(items);
+          if (!activePage) {
+            this.page = page;
+            this.items = items;
+          }
           return;
         }
       } catch (error) {
@@ -179,7 +205,6 @@ export class PreviewItems {
 
   private cancelSearch(): void {
     this.searchGeneration++;
-    this.restoreGeneration++;
     this.searchRequest?.abort();
     clearTimeout(this.searchTimer);
     this.loading = false;

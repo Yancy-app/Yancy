@@ -45,7 +45,7 @@
           field,
           title: field,
           type,
-          order: fieldSchema["x-order"] || Number.MAX_SAFE_INTEGER,
+          order: fieldSchema["x-order"] ?? Number.MAX_SAFE_INTEGER,
           schema: fieldSchema,
         });
       }

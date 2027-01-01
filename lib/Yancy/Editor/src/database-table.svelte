@@ -29,11 +29,14 @@
   function buildColumns(jsonSchema: YancySchema | undefined): ColumnDef[] {
     const columns = [];
     if (jsonSchema?.properties) {
-      const fields =
-        jsonSchema["x-list-columns"] || Object.keys(jsonSchema.properties);
+      const fields = jsonSchema["x-list-columns"] || Object.keys(jsonSchema.properties).sort((a, b) => {
+        const orderA = jsonSchema.properties![a]?.["x-order"] ?? Infinity;
+        const orderB = jsonSchema.properties![b]?.["x-order"] ?? Infinity;
+        return orderA - orderB || (a < b ? -1 : a > b ? 1 : 0);
+      });
       for (const field of fields) {
         const schema = jsonSchema.properties[field];
-        if (typeof schema !== "object") {
+        if (!schema || typeof schema !== "object") {
           continue;
         }
         columns.push({ field, title: field, schema });
