@@ -244,23 +244,32 @@ sub match {
     return undef if !defined $item;
 
     if ( ref $match eq 'ARRAY' ) {
-        return any { match( $_, $item ) } @$match;
+        # Evaluate every branch so unsupported operators cannot be hidden by an earlier match.
+        my @results = map { match( $_, $item ) } @$match;
+        return any { $_ } @results;
     }
 
     my %test;
+    my @groups;
     for my $key ( keys %$match ) {
-        if ( $key =~ /^-(not_)?bool/ ) {
-            my $want_false = $1;
-            $key = $match->{ $key };          # the actual field
-            $test{ $key } = sub {
-                my ( $value, $key ) = @_;
-                return $want_false ? !$value : !!$value;
-            };
+        if ( $key eq '-and' || $key eq '-or' ) {
+            my $conditions = $match->{ $key };
+            die "Expected an array for $key" unless ref $conditions eq 'ARRAY';
+            my @results = map { match( $_, $item ) } @$conditions;
+            push @groups, $key eq '-and' ? ( all { $_ } @results ) : ( any { $_ } @results );
+        }
+        elsif ( $key eq '-bool' || $key eq '-not_bool' ) {
+            my $value = $item->{ $match->{ $key } };
+            push @groups, $key eq '-not_bool' ? !$value : !!$value;
+        }
+        elsif ( $key =~ /^-/ ) {
+            die "Unimplemented query operator: $key";
         }
         elsif ( !ref $match->{ $key } ) {
             $test{ $key } = $match->{ $key };
         }
         elsif ( ref $match->{ $key } eq 'HASH' ) {
+            die 'Unsupported combination of query operators' unless keys %{ $match->{ $key } } == 1;
             if ( my $value = $match->{ $key }{ -like } || $match->{ $key }{ like } ) {
                 $value = quotemeta $value;
                 $value =~ s/(?<!\\)\\%/.*/g;
@@ -347,7 +356,8 @@ sub match {
             $test{ $key } = sub {
                 my ( $value, $key ) = @_;
                 my $sub_item = { $key => $value };
-                return any { match( { $key => $_ }, $sub_item ) } @tests;
+                my @results = map { match( { $key => $_ }, $sub_item ) } @tests;
+                return any { $_ } @results;
             };
         }
         else {
@@ -357,13 +367,13 @@ sub match {
 
     my $passes = grep {
              !defined $test{ $_ }         ? !defined $item->{ $_ }
-            : ref $test{ $_ } eq 'Regexp' ? $item->{ $_ } =~ $test{ $_ }
+            : ref $test{ $_ } eq 'Regexp' ? defined $item->{ $_ } && $item->{ $_ } =~ $test{ $_ }
             : ref $test{ $_ } eq 'CODE'   ? $test{ $_ }->( $item->{ $_ }, $_ )
             : ( $item->{ $_ } // '' ) eq ( $test{ $_ } // '' )
         }
         keys %test;
 
-    return $passes == keys %test;
+    return $passes == keys %test && all { $_ } @groups;
 }
 
 =sub order_by

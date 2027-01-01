@@ -15,8 +15,13 @@ use Mojo::File qw( path );
 use Yancy::Model;
 use lib "".path( $Bin, '..', 'lib' );
 use Local::Test qw( init_backend );
-use Mojo::JSON qw( from_json true false );
+use Mojo::JSON qw( from_json encode_json true false );
 use Mojolicious;
+use Mojo::URL;
+use Mojo::SQLite;
+use File::Temp qw( tempfile );
+use Yancy::Backend::Memory;
+use Yancy::Backend::Sqlite;
 
 local $ENV{MOJO_HOME} = path( $Bin, '..', 'share' );
 my $schema = \%Local::Test::SCHEMA;
@@ -195,4 +200,155 @@ subtest 'non-default backend' => sub {
       ;
 };
 
+subtest 'editor preview endpoint' => sub {
+    my $preview_schema = {
+        pages => {
+            'x-id-field' => 'name',
+            properties => {
+                name => { type => 'string' }, page_id => { type => 'integer' },
+                pattern => { type => 'string' }, params => { type => 'string' },
+                schema => { type => 'string' },
+            },
+        },
+        articles => {
+            'x-id-field' => 'id',
+            properties => {
+                id => { type => 'integer' }, slug => { type => 'string' },
+                title => { type => 'string' }, number => { type => 'integer' },
+                status => { type => 'string' }, active => { type => 'boolean' },
+                secret => { type => 'string', format => 'password' },
+            },
+        },
+    };
+
+    for my $kind ( qw( Memory Sqlite ) ) {
+        subtest $kind => sub {
+            my $backend;
+            if ( $kind eq 'Memory' ) {
+                local %Yancy::Backend::Memory::DATA;
+                $backend = Yancy::Backend::Memory->new( undef, $preview_schema );
+            }
+            else {
+                my ( $fh, $filename ) = tempfile( UNLINK => 1 );
+                my $db = Mojo::SQLite->new( "sqlite:$filename" );
+                $db->db->query( 'CREATE TABLE pages (name TEXT PRIMARY KEY, page_id INTEGER, pattern TEXT, params TEXT, schema TEXT)' );
+                $db->db->query( 'CREATE TABLE articles (id INTEGER PRIMARY KEY, slug TEXT, title TEXT, number INTEGER, status TEXT, active BOOLEAN, secret TEXT)' );
+                $backend = Yancy::Backend::Sqlite->new( $db, $preview_schema );
+            }
+            exercise_preview( $backend, $preview_schema );
+        };
+    }
+};
+
 done_testing;
+
+sub exercise_preview {
+    my ( $backend, $schema ) = @_;
+    for my $id ( 1 .. 25 ) {
+        $backend->create( articles => {
+            id => $id,
+            slug => $id <= 13 ? "deny$id" : $id == 14 ? 'allowneedle' : "allow$id",
+            title => $id == 1 || $id == 15 ? 'needle title' : "title$id",
+            number => $id, status => $id <= 13 ? 'private' : 'public', active => $id > 13 ? 1 : 0, secret => 'secretword',
+        } );
+    }
+    for my $id ( 100 .. 110 ) {
+        $backend->create( articles => {
+            id => $id, slug => $id == 110 ? 'valid' : undef,
+            title => "incomplete$id", status => 'incomplete',
+        } );
+    }
+    my $filter = { -and => [
+        { slug => { -like => 'allow%' } },
+        { -or => [ { status => 'public' }, { status => 'unlisted' } ] },
+    ] };
+    $backend->create( pages => {
+        name => 'article', page_id => 42, pattern => '/:slug/:title/:number',
+        params => encode_json( { schema => 'articles', filter => $filter } ),
+    } );
+    $backend->create( pages => {
+        name => 'bad', page_id => 43, pattern => '/:slug', params => '{broken', schema => 'articles',
+    } );
+    $backend->create( pages => {
+        name => 'override', page_id => 44, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { schema => 'missing', filter => { status => 'public' } } ),
+    } );
+    $backend->create( pages => {
+        name => 'unsupported', page_id => 45, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => { status => { -bogus => 'public' } } } ),
+    } );
+    $backend->create( pages => {
+        name => 'numeric', page_id => 46, pattern => '/:number', schema => 'articles',
+        params => encode_json( { filter => { status => 'public' } } ),
+    } );
+    $backend->create( pages => {
+        name => 'nullfilter', page_id => 47, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => undef } ),
+    } );
+    $backend->create( pages => {
+        name => 'unknownschema', page_id => 48, pattern => '/:slug', schema => 'missing',
+        params => '{}',
+    } );
+    $backend->create( pages => {
+        name => 'unsupported-or', page_id => 49, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => { -or => [ { status => 'public' }, { status => { -bogus => 'x' } } ] } } ),
+    } );
+    $backend->create( pages => {
+        name => 'boolean-overlap', page_id => 50, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => { -bool => 'active', active => 0 } } ),
+    } );
+    $backend->create( pages => {
+        name => 'boolean', page_id => 51, pattern => '/:active', schema => 'articles', params => '{}',
+    } );
+    $backend->create( pages => {
+        name => 'usable', page_id => 52, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => { status => 'incomplete' } } ),
+    } );
+    $backend->create( pages => {
+        name => 'invalid-combination', page_id => 53, pattern => '/:slug', schema => 'articles',
+        params => encode_json( { filter => { slug => { -like => 'allow%', -bogus => 'x' } } } ),
+    } );
+    my $model = Yancy::Model->new( backend => $backend, schema => $schema );
+    my $app = Mojolicious->new;
+    $app->plugin( 'Yancy::Plugin::Editor' => { model => $model, route => '/custom/editor' } );
+    my $t = Test::Mojo->new( $app );
+    my $url = '/custom/editor/api-preview/42';
+
+    $t->get_ok( $url )->status_is( 200 )->json_is( '/total' => 12 );
+    is scalar( $t->tx->res->json->{ items }->@* ), 10, 'filter applies before hard 10-item limit';
+    ok !grep( { $_->{ status } ne 'public' || exists $_->{ secret } } $t->tx->res->json->{ items }->@* ),
+        'all returned items respect filter and omit passwords';
+    $t->get_ok( "$url?search=needle" )->status_is( 200 )->json_is( '/total' => 2 );
+    is_deeply [ sort map { $_->{ id } } $t->tx->res->json->{ items }->@* ], [ 14, 15 ],
+        'OR search matches both placeholder fields without bypassing overlapping filter';
+    $t->get_ok( "$url?search=deny" )->status_is( 200 )->json_is( '/total' => 0 )->json_is( '/items' => [] );
+    $t->get_ok( "$url?search=15" )->status_is( 200 )->json_is( '/total' => 1 )->json_is( '/items/0/id' => 15 );
+    $t->get_ok( "$url?search=secretword" )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( "$url?search=missing" )->status_is( 200 )->json_is( '/items' => [] );
+    $t->get_ok( "$url?%24limit=1000&%24match=any" )->status_is( 200 )->json_is( '/total' => 12 );
+    is scalar( $t->tx->res->json->{ items }->@* ), 10, 'client cannot override limit or filter';
+    $t->get_ok( '/custom/editor/api-preview/44' )->status_is( 200 )->json_is( '/total' => 12 );
+    my $exact = Mojo::URL->new( '/custom/editor/api-preview/44' );
+    $exact->query( values => encode_json( { slug => 'allow25' } ) );
+    $t->get_ok( $exact )->status_is( 200 )->json_is( '/total' => 1 )->json_is( '/items/0/id' => 25 );
+    $exact->query( values => encode_json( { slug => 'allow2' } ) );
+    $t->get_ok( $exact )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/999' )->status_is( 404 );
+    $t->get_ok( '/custom/editor/api-preview/43' )->status_is( 500 )->json_is( '/error' => 'Unable to load preview items' );
+    $t->get_ok( '/custom/editor/api-preview/45?search=allow' )->status_is( 500 )->json_is( '/error' => 'Unable to load preview items' );
+    $t->get_ok( '/custom/editor/api-preview/46?search=15' )->status_is( 200 )->json_is( '/total' => 1 )->json_is( '/items/0/id' => 15 );
+    $t->get_ok( '/custom/editor/api-preview/46?search=015.0' )->status_is( 200 )->json_is( '/total' => 1 );
+    $t->get_ok( '/custom/editor/api-preview/46?search=15.5' )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/46?search=1' )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/46?search=word' )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/47' )->status_is( 500 );
+    $t->get_ok( '/custom/editor/api-preview/48' )->status_is( 500 );
+    $t->get_ok( '/custom/editor/api-preview/49' )->status_is( 500 );
+    $t->get_ok( '/custom/editor/api-preview/50?search=allow' )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/51?search=TRUE' )->status_is( 200 )->json_is( '/total' => 12 );
+    $t->get_ok( '/custom/editor/api-preview/51?search=False' )->status_is( 200 )->json_is( '/total' => 13 );
+    $t->get_ok( '/custom/editor/api-preview/51?search=yes' )->status_is( 200 )->json_is( '/total' => 0 );
+    $t->get_ok( '/custom/editor/api-preview/52' )->status_is( 200 )->json_is( '/total' => 1 )
+        ->json_is( '/items/0/slug' => 'valid' );
+    $t->get_ok( '/custom/editor/api-preview/53' )->status_is( 500 );
+}

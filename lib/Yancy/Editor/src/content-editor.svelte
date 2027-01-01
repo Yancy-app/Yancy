@@ -9,7 +9,7 @@
     YancyNavigationBlockedMessage,
   } from "./types";
   import { CheckIcon, ChevronDownIcon, LoaderPinwheelIcon } from "@lucide/svelte";
-  import { Menu, Portal } from "@skeletonlabs/skeleton-svelte";
+  import { Combobox, Menu, Portal, useListCollection } from "@skeletonlabs/skeleton-svelte";
   import { untrack } from "svelte";
 
   let {
@@ -18,13 +18,36 @@
     api = "/yancy/api/blocks",
     onNavigate = () => {},
     onPageNotFound = () => {},
+    previewItems = [],
+    previewAvailable,
+    previewPrefix = "",
+    previewLoading = false,
+    previewError = "",
+    previewItem = "",
+    onSearchItems = () => {},
+    onSelectItem = () => {},
   }: {
     src: string;
     storage: string;
     api?: string;
     onNavigate: (newLocation: string) => void;
     onPageNotFound: (path: string) => void;
+    previewItems?: string[];
+    previewAvailable?: boolean;
+    previewPrefix?: string;
+    previewLoading?: boolean;
+    previewError?: string;
+    previewItem?: string;
+    onSearchItems?: (search: string) => void;
+    onSelectItem?: (path: string) => void;
   } = $props();
+  let previewInput = $derived(previewItem);
+  let previewCollection = $derived(useListCollection({
+    items: previewItems,
+    itemToString: (item: string) => item,
+    itemToValue: (item: string) => item,
+  }));
+
   type PendingSave = {
     block: YancyBlock;
     port: MessagePort;
@@ -279,8 +302,52 @@
       {/if}
     </div>
     <div>
-      &nbsp;
-      <!-- TODO: route schema / filter / example item -->
+      {#if previewAvailable ?? previewItems.length > 0}
+        <Combobox
+          collection={previewCollection}
+          value={[previewItem]}
+          inputValue={previewInput}
+          inputBehavior="autohighlight"
+          onInputValueChange={(event) => {
+            if (event.reason === "input-change") {
+              previewInput = event.inputValue;
+              // The input shows the full path, but the API searches only placeholder fields.
+              const search = previewPrefix && event.inputValue.startsWith(previewPrefix)
+                ? event.inputValue.slice(previewPrefix.length)
+                : event.inputValue;
+              onSearchItems(search);
+            }
+          }}
+          onOpenChange={(event) => {
+            if (!event.open) previewInput = previewItem;
+            else if (event.reason !== "input-change") onSearchItems("");
+          }}
+          onValueChange={(event) => {
+            previewInput = previewItem;
+            if (event.value[0] && event.value[0] !== previewItem) onSelectItem(event.value[0]);
+          }}
+        >
+          <Combobox.Label>Preview item</Combobox.Label>
+          <Combobox.Control>
+            <Combobox.Input />
+            <Combobox.Trigger />
+          </Combobox.Control>
+          <Portal>
+            <Combobox.Positioner>
+              <Combobox.Content class="z-50" aria-busy={previewLoading}>
+                {#each previewItems as item (item)}
+                  <Combobox.Item {item}>
+                    <Combobox.ItemText>{item}</Combobox.ItemText>
+                    <Combobox.ItemIndicator />
+                  </Combobox.Item>
+                {:else}
+                  <li role="presentation" class="p-2">{previewLoading ? "Loading items..." : previewError || "No matching items."}</li>
+                {/each}
+              </Combobox.Content>
+            </Combobox.Positioner>
+          </Portal>
+        </Combobox>
+      {/if}
     </div>
     <div class="flex items-center gap-1">
       <div role="status" class="flex items-center gap-1">

@@ -14,6 +14,24 @@ async function openEditor() {
   await fireEvent.load(iframe);
   return { component, port, rerender };
 }
+test("shows the selected preview item", async () => {
+  const onSelectItem = vi.fn();
+  const { rerender } = render(ContentEditor, {
+    src: "/first",
+    storage: "/storage",
+    previewItems: ["/first", "/second"],
+    previewItem: "/first",
+    onSelectItem,
+  });
+
+  const picker = screen.getByRole("combobox", { name: "Preview item" }) as HTMLInputElement;
+  expect(picker.tagName).toBe("INPUT");
+  expect(picker.value).toBe("/first");
+  await rerender({ previewItem: "/second" });
+  expect(picker.value).toBe("/second");
+  expect(onSelectItem).not.toHaveBeenCalled();
+});
+
 test("shows a visible saved status", () => {
   render(ContentEditor, { src: "/", storage: "/storage" });
 

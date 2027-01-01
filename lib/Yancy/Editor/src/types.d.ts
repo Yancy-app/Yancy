@@ -110,6 +110,6 @@ export type Page = {
   template: string;
   layout: string;
   method: string;
-  schema: string;
-  params: { [key: string]: any };
+  schema?: string;
+  params: string | { [key: string]: any };
 };

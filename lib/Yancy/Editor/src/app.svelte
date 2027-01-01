@@ -8,6 +8,7 @@
   import { PlusIcon, FileIcon, TableIcon } from "@lucide/svelte";
   import EditPageDialog from "./edit-page-dialog.svelte";
   import type { Page } from "./types.d.ts";
+  import { PreviewItems } from "./preview-items.svelte";
 
   type tabName = "website" | "database";
   const originalTitle: string = "Yancy";
@@ -72,13 +73,27 @@
   let currentWebsitePath: string = $state(
     locationTab === "website" ? "/" + locationRest.join("/") : "/",
   );
+  const initialPlaceholder = locationTab === "website" && /:\w+/.test(locationRest.join("/"));
+  let initialPreviewPending = $state(initialPlaceholder);
+  let initialPreviewSrc = $state("/");
   let contentEditor: ContentEditor | undefined = $state();
+  const preview = new PreviewItems(base);
+  let navigationError = $state("");
   let currentQuery: YancyListQuery = $state(locationQuery);
   let historyIndex = 0;
   let currentHistoryState = history.state;
   let currentHistoryUrl = location.href;
   let restoringHistory = false;
   let navigationGeneration = 0;
+  let pendingRelease: (() => void) | undefined;
+  let pendingRequest: AbortController | undefined;
+
+  function cancelPendingNavigation() {
+    pendingRequest?.abort();
+    pendingRequest = undefined;
+    pendingRelease?.();
+    pendingRelease = undefined;
+  }
 
   async function acquireWebsiteNavigation(): Promise<(() => void) | null> {
     if (currentTab !== "website" || !contentEditor) return () => {};
@@ -98,6 +113,7 @@
       yancyIndex?: number;
     } | null;
     const generation = ++navigationGeneration;
+    cancelPendingNavigation();
     void (async () => {
       const release = await acquireWebsiteNavigation();
       if (generation !== navigationGeneration) {
@@ -150,7 +166,14 @@
   });
 
   function showTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
+    if (initialPreviewPending) {
+      initialPreviewSrc = tab === "website" ? previewHref("/" + rest.join("/") + suffix) : "/";
+      initialPreviewPending = false;
+    }
     currentTab = tab;
+    if (tab !== "website" || !preview.matches("/" + rest.join("/"))) {
+      preview.reset();
+    }
     if (tab === "database") {
       currentSchema = rest[0];
       creatingItem = rest.length === 2 && rest[1] === "new";
@@ -158,9 +181,7 @@
     } else if (tab === "website") {
       currentWebsitePath = "/" + rest.join("/");
       console.log("contentEditor", currentWebsitePath);
-
-      // If there are any placeholders in the URL, fill them
-      // in from the Page's schema.
+      if (!preview.items.length) restorePreview(currentWebsitePath);
 
       // Need to wait for the contentEditor iframe to be rendered, then
       // we can navigate it.
@@ -186,23 +207,64 @@
     return stateHref;
   }
 
-  async function navigateTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
+  async function navigateTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query), replace = false) {
     const stateHref = tabHref(tab, rest, query, suffix);
     if (tab === currentTab && stateHref === currentHref) {
       return;
     }
     const generation = ++navigationGeneration;
+    cancelPendingNavigation();
     const release = await acquireWebsiteNavigation();
     if (!release) return;
     if (generation !== navigationGeneration) {
       release();
       return;
     }
+    pendingRelease = release;
+    const request = pendingRequest = new AbortController();
+    navigationError = "";
+    if (tab === "website") {
+      const path = "/" + rest.join("/");
+      if (/:\w+/.test(path) && !pages.some((page) => page.pattern === path)) {
+        await pagesReady;
+        if (generation !== navigationGeneration) return;
+        if (pagesLoadFailed) {
+          navigationError = "Could not load pages.";
+          cancelPendingNavigation();
+          return;
+        }
+      }
+      const page = pages.find((page) => page.pattern === path);
+      if (/:[\w]+/.test(path) && (page || initialPreviewPending)) {
+        try {
+          if (!page) throw new Error("No schema attached");
+          const paths = await preview.open(page, request.signal);
+          if (generation !== navigationGeneration) {
+            release();
+            return;
+          }
+          rest = paths[0].slice(1).split("/");
+        } catch (error) {
+          if (generation === navigationGeneration) {
+            console.error("Could not open page", error);
+            navigationError = error instanceof Error && error.message === "No items found"
+              ? "No items found for this page."
+              : "Could not load items for this page. Check its schema and try again.";
+            initialPreviewPending = false;
+          }
+          if (generation === navigationGeneration) cancelPendingNavigation();
+          return;
+        }
+      }
+    }
+    pendingRequest = undefined;
+    pendingRelease = undefined;
     showTab(tab, rest, query, suffix);
 
     console.log("navigateTab", { tab, rest, query }, stateHref);
-    currentHistoryState = { tab, rest, query: { ...query }, suffix, yancyIndex: ++historyIndex };
-    history.pushState(currentHistoryState, "", stateHref);
+    currentHistoryState = { tab, rest, query: { ...query }, suffix, yancyIndex: replace ? historyIndex : ++historyIndex };
+    if (replace) history.replaceState(currentHistoryState, "", tabHref(tab, rest, query, suffix));
+    else history.pushState(currentHistoryState, "", tabHref(tab, rest, query, suffix));
     currentHistoryUrl = location.href;
     document.title = rest.join("/") + " " + tab + " " + originalTitle;
   }
@@ -212,16 +274,66 @@
     offset: number;
     total: number;
   };
-
   let pages: Page[] = $state([]);
+  let pagesReady: Promise<void> | undefined;
+  let pagesLoadFailed = false;
+  let pageRefreshGeneration = 0;
+
+  function restorePreview(path: string) {
+    void preview.restore(path, pages, () => currentTab === "website" && currentWebsitePath === path);
+  }
+
+  async function loadAllItems<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+    const items: T[] = [];
+    let total = 1;
+    while (items.length < total) {
+      const url = new URL(path, location.origin);
+      url.searchParams.set("$offset", String(items.length));
+      const response = await fetch(url, { signal });
+      if (!response.ok) throw new Error("Could not load list");
+      const list = await response.json() as YancyList<T>;
+      if (!Array.isArray(list.items) || !Number.isFinite(list.total) || list.total < 0 ||
+          (!list.items.length && items.length < list.total)) throw new Error("Invalid item list");
+      items.push(...list.items);
+      total = list.total;
+    }
+    return items;
+  }
+
   async function refreshPages() {
-    const res = await fetch(base + "/api/pages");
-    const list = (await res.json()) as YancyList<Page>;
-    pages = list.items.sort((a, b) =>
+    const refreshGeneration = ++pageRefreshGeneration;
+    const generation = navigationGeneration;
+    let list: Page[];
+    try {
+      list = await loadAllItems<Page>(base + "/api/pages");
+    } catch (error) {
+      if (refreshGeneration !== pageRefreshGeneration) return;
+      console.error("Could not load pages", error);
+      pagesLoadFailed = true;
+      if (generation === navigationGeneration) {
+        navigationError = "Could not load pages.";
+        initialPreviewPending = false;
+      }
+      return;
+    }
+    if (refreshGeneration !== pageRefreshGeneration) return;
+    pagesLoadFailed = false;
+    pages = list.sort((a, b) =>
       a.pattern < b.pattern ? -1 : a.pattern === b.pattern ? 0 : 1,
     );
+    if (initialPreviewPending && generation === navigationGeneration) {
+      const initialPath = "/" + locationRest.join("/");
+      if (pages.some((page) => page.pattern === initialPath)) {
+        await navigateTab("website", locationRest, locationQuery, locationSuffix, true);
+      } else {
+        initialPreviewSrc = previewHref(initialPath + locationSuffix);
+        initialPreviewPending = false;
+      }
+    } else if (currentTab === "website" && !preview.items.length) {
+      restorePreview(currentWebsitePath);
+    }
   }
-  onMount(refreshPages);
+  onMount(() => { pagesReady = refreshPages(); });
 
   let databaseSchema: Array<[string, YancySchema]> = $state([]);
   onMount(async () => {
@@ -256,6 +368,10 @@
     const tab = "website";
     const [rest, query, suffix] = splitPath(newLocation);
     currentWebsitePath = "/" + rest.join("/");
+    if (!preview.matches(currentWebsitePath)) {
+      preview.reset();
+      restorePreview(currentWebsitePath);
+    }
     const stateHref = tabHref(tab, rest, query, suffix);
     if (!window.location.toString().endsWith(stateHref)) {
       currentHistoryState = { tab, rest, query, suffix, yancyIndex: historyIndex };
@@ -274,10 +390,12 @@
     newPage = { pattern: path };
     showPageDialog = true;
   }
-  function savePage(page: Page) {
-    refreshPages();
+  async function savePage(page: Page) {
+    const generation = navigationGeneration;
     closePageDialog();
-    if (page.pattern) {
+    pagesReady = refreshPages();
+    await pagesReady;
+    if (page.pattern && generation === navigationGeneration) {
       navigateTab(
         "website",
         page.pattern.replace(/^\//, "").split("/"),
@@ -355,16 +473,30 @@
   </aside>
   <main>
     <div class="main-container">
-      {#if currentTab == "website"}
+      {#if navigationError}<p role="alert">{navigationError}</p>{/if}
+      {#if currentTab == "website" && !initialPreviewPending}
         <ContentEditor
           bind:this={contentEditor}
-          src={locationTab === "website"
-            ? previewHref("/" + locationRest.join("/") + locationSuffix)
-            : "/"}
+          src={initialPlaceholder
+            ? initialPreviewSrc
+            : locationTab === "website"
+              ? previewHref("/" + locationRest.join("/") + locationSuffix)
+              : "/"}
           storage={base + "/storage"}
           api={base + "/api/blocks"}
           onNavigate={websiteChanged}
           onPageNotFound={pageNotFound}
+          previewItems={preview.items}
+          previewAvailable={preview.available}
+          previewPrefix={preview.prefix}
+          previewLoading={preview.loading}
+          previewError={preview.error}
+          previewItem={currentWebsitePath}
+          onSearchItems={(text) => preview.search(text)}
+          onSelectItem={(path) => {
+            const [rest, query, suffix] = splitPath(path + location.search + location.hash);
+            void navigateTab("website", rest, query, suffix);
+          }}
         ></ContentEditor>
       {:else if currentTab == "database"}
         <DatabaseEditor

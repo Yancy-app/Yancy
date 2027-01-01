@@ -70,8 +70,10 @@ L<Yancy::Guides::Schema>, L<Mojolicious::Plugin::Yancy>, L<Yancy>
 
 use Mojo::Base 'Mojolicious::Plugin', -signatures;
 use Scalar::Util qw( blessed );
-use Mojo::JSON   qw( to_json );
+use Mojo::JSON   qw( to_json decode_json );
 use Mojo::File   qw( path );
+use POSIX        qw( isfinite );
+use Yancy::Util  qw( is_type );
 
 sub register( $self, $app, $config ) {
     $config->{ title }        //= 'Yancy';
@@ -107,6 +109,23 @@ sub register( $self, $app, $config ) {
     push @{ $app->static->paths },
         path( __FILE__ )->dirname->sibling( 'Editor', 'dist' );
     push $app->routes->namespaces->@*, 'Yancy::Controller';
+
+    $route->get(
+        '/api-preview/:page_id' => {
+            hidden => 1,
+            model  => $model,
+            format => 'json',
+        },
+        sub ( $c ) {
+            my $result = eval { $self->_preview_result( $c ) };
+            if ( my $error = $@ ) {
+                $c->app->log->error( "Editor preview failed: $error" );
+                return $c->render( status => 500, json => { error => 'Unable to load preview items' } );
+            }
+            return $c->render( status => 404, json => { error => 'Page not found' } ) unless $result;
+            return $c->render( json => $result );
+        }
+    );
 
     # Routes to edit things in the model
     $route->get(
@@ -208,6 +227,91 @@ sub register( $self, $app, $config ) {
     );
 
     return;
+}
+
+# Load the first 10 items for a page with placeholders in its pattern.
+sub _preview_result ( $self, $c ) {
+    my $model = $c->stash( 'model' );
+    my $pages = $model->schema( 'pages' ) or die 'Pages schema not found';
+    my $page = $pages->list( { page_id => $c->stash( 'page_id' ) }, { limit => 1 } )->{ items }[ 0 ];
+    return undef unless $page;
+
+    my $params = decode_json( $page->{ params } // '{}' );
+    die 'Invalid page parameters' unless ref $params eq 'HASH';
+    my $name = $page->{ schema } || $params->{ schema };
+    die 'Invalid page schema' if !defined $name || ref $name || !length $name;
+    my $schema = $model->schema( $name ) or die 'Page schema not found';
+    my $filter = exists $params->{ filter } ? $params->{ filter } : {};
+    die 'Invalid page filter' unless ref $filter eq 'HASH' || ref $filter eq 'ARRAY';
+
+    my $properties = $schema->json_schema->{ properties };
+    my %seen;
+    my @fields = grep { !$seen{ $_ }++ } ( ( $page->{ pattern } // '' ) =~ /:(\w+)/g );
+    my @usable;
+    for my $field ( @fields ) {
+        my $prop = $properties->{ $field };
+        die 'Invalid preview field' unless ref $prop eq 'HASH' && ( $prop->{ format } // '' ) ne 'password';
+        my $type = $prop->{ type } // 'string';
+        die 'Unsupported preview field type' unless is_type( $type, 'string' )
+            || is_type( $type, 'number' ) || is_type( $type, 'integer' ) || is_type( $type, 'boolean' );
+        push @usable, { $field => { '!=' => undef } };
+        push @usable, { $field => { '!=' => '' } } if is_type( $type, 'string' );
+    }
+    $filter = { -and => [ $filter, @usable ] } if @usable;
+    if ( defined( my $encoded = $c->param( 'values' ) ) ) {
+        my $values = decode_json( $encoded );
+        die 'Invalid preview values' unless ref $values eq 'HASH' && keys( %$values ) == @fields;
+        my @exact;
+        for my $field ( @fields ) {
+            die 'Invalid preview value' if !exists $values->{ $field } || !defined $values->{ $field }
+                || ref $values->{ $field } || ( $properties->{ $field }{ format } // '' ) eq 'password';
+            my $type = $properties->{ $field }{ type } // 'string';
+            my $value = $values->{ $field };
+            if ( is_type( $type, 'boolean' ) ) {
+                die 'Invalid boolean preview value' unless $value =~ /\A(?:true|false|0|1)\z/i;
+                push @exact, { ( lc( $value ) eq 'true' || $value eq '1' ? '-bool' : '-not_bool' ) => $field };
+            }
+            elsif ( is_type( $type, 'string' ) || is_type( $type, 'number' ) || is_type( $type, 'integer' ) ) {
+                push @exact, { $field => $value };
+            }
+            else {
+                die 'Unsupported preview value type';
+            }
+        }
+        $filter = { -and => [ $filter, @exact ] };
+    }
+    my $search = $c->param( 'search' ) // '';
+    if ( length $search ) {
+        my @conditions;
+        for my $field ( @fields ) {
+            my $prop = $properties->{ $field };
+            next if ( $prop->{ format } // '' ) eq 'password';
+            my $type = $prop->{ type } // 'string';
+            if ( is_type( $type, 'string' ) ) {
+                push @conditions, { $field => { -like => "%$search%" } };
+            }
+            elsif ( is_type( $type, 'boolean' ) && $search =~ /\A(?:true|false)\z/i ) {
+                push @conditions, { ( lc( $search ) eq 'true' ? '-bool' : '-not_bool' ) => $field };
+            }
+            elsif ( ( is_type( $type, 'number' ) || is_type( $type, 'integer' ) )
+                && $search =~ /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\z/ ) {
+                my $number = 0 + $search;
+                next unless isfinite( $number );
+                next if is_type( $type, 'integer' ) && $number != int( $number );
+                push @conditions, { $field => $number };
+            }
+        }
+        return { items => [], total => 0 } unless @conditions;
+        $filter = { -and => [ $filter, { -or => \@conditions } ] };
+    }
+    my $result = $schema->list( $filter, { limit => 10 } );
+    $result->{ items } = [ map {
+        my $item = $_;
+        +{ map { $_ => $item->{ $_ } }
+            grep { !$properties->{ $_ } || ( $properties->{ $_ }{ format } // '' ) ne 'password' }
+            keys %$item }
+    } @{ $result->{ items } } ];
+    return $result;
 }
 
 1;
