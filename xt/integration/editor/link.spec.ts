@@ -47,6 +47,8 @@ test.describe("content editor link toolbar", () => {
     const paragraph = frame.locator('y-block[name="landing"] p').nth(1);
     await paragraph.waitFor();
     await paragraph.click();
+    const paragraphs = frame.locator('y-block[name="landing"] p');
+    const paragraphCount = await paragraphs.count();
     await paragraph.selectText();
 
     const linkButton = frame.getByRole("button", { name: "Link" });
@@ -57,11 +59,18 @@ test.describe("content editor link toolbar", () => {
     await urlInput.fill("https://example.com");
     await expect(urlInput).toHaveValue("https://example.com");
 
-    await frame.getByRole("button", { name: "Apply" }).click();
+    // IME confirmation must not submit the link.
+    await urlInput.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(urlInput).toBeVisible();
+    await urlInput.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+    await expect(urlInput).toBeVisible();
+    await urlInput.press("Enter");
 
     await expect(
       frame.locator('y-block[name="landing"] a'),
     ).toHaveAttribute("href", "https://example.com");
+    await expect(paragraphs).toHaveCount(paragraphCount);
+    await expect(paragraph).toHaveText("This is the default landing page content.");
 
     // Wait for the auto-save to finish
     const saveResponse = await page.waitForResponse(

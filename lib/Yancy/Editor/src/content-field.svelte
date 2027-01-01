@@ -501,7 +501,11 @@
                   class="input"
                   aria-label="Link URL"
                   onkeydown={(ev: KeyboardEvent) => {
-                    if (ev.key === "Enter") linkPopover().setOpen(false);
+                    if (ev.key === "Enter") {
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      if (!ev.isComposing && ev.keyCode !== 229) linkPopover().setOpen(false);
+                    }
                   }}
                 />
                 <button
