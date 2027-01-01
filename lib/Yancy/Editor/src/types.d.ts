@@ -51,14 +51,32 @@ export type YancyNotFoundMessage = YancyIframeMessage & {
   name: "not_found";
 };
 export type YancyBlock = {
-  block_id?: number;
+  block_id?: number | string;
   name: string;
   path: string;
   content: string;
 };
-export type YancyInputMessage = YancyIframeMessage & {
+export type YancyInputMessage = {
   name: "input";
   block: YancyBlock;
+  revision: number;
+};
+export type YancySaveStateMessage = {
+  name: "save_state";
+  dirty: boolean;
+  revision: number;
+};
+export type YancyCanNavigateMessage = {
+  name: "can_navigate";
+  requestId: number;
+};
+export type YancyNavigationStateMessage = {
+  name: "navigation_state";
+  requestId: number;
+  dirty: boolean;
+};
+export type YancyNavigationBlockedMessage = {
+  name: "navigation_blocked";
 };
 export type YancyEditMessage = YancyIframeMessage & {
   name: "edit";

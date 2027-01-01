@@ -74,15 +74,36 @@
    * versa, but that must be where it stops or it causes an infinite loop.
    */
   let inUpdate = false;
+  let pendingInput: string | undefined;
+
+  function finishUpdate() {
+    inUpdate = false;
+    if (pendingInput !== undefined) {
+      const latest = pendingInput;
+      pendingInput = undefined;
+      sendInput(latest);
+    }
+  }
+
+  function sendInput(content: string) {
+    inUpdate = true;
+    oninput(content);
+    tick().then(finishUpdate);
+  }
+
+  export function setContent(content: string) {
+    if (editorState.editor?.getHTML() !== content) {
+      editorState.editor?.commands.setContent(content, { emitUpdate: false });
+    }
+  }
+
   $effect(() => {
     if (value && !inUpdate && editorState.editor) {
       inUpdate = true;
       editorState.editor?.commands.setContent($state.snapshot(value), {
         emitUpdate: false,
       });
-      tick().then(() => {
-        inUpdate = false;
-      });
+      tick().then(finishUpdate);
     }
   });
 
@@ -132,11 +153,8 @@
       },
       onUpdate({ editor }) {
         const newValue = editor.getHTML();
-        if (!inUpdate) {
-          inUpdate = true;
-          oninput(newValue);
-          tick().then(() => (inUpdate = false));
-        }
+        if (inUpdate) pendingInput = newValue;
+        else sendInput(newValue);
       },
     });
   });

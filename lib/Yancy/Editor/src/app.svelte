@@ -58,7 +58,7 @@
     location.toString(),
   );
   history.replaceState(
-    { tab: locationTab, rest: locationRest, query: locationQuery, suffix: locationSuffix },
+    { tab: locationTab, rest: locationRest, query: locationQuery, suffix: locationSuffix, yancyIndex: 0 },
     "",
   );
 
@@ -74,17 +74,54 @@
   );
   let contentEditor: ContentEditor | undefined = $state();
   let currentQuery: YancyListQuery = $state(locationQuery);
+  let historyIndex = 0;
+  let currentHistoryState = history.state;
+  let currentHistoryUrl = location.href;
+  let restoringHistory = false;
+  let navigationGeneration = 0;
+
+  async function acquireWebsiteNavigation(): Promise<(() => void) | null> {
+    if (currentTab !== "website" || !contentEditor) return () => {};
+    return await contentEditor.acquireNavigation();
+  }
 
   window.addEventListener("popstate", (e: PopStateEvent) => {
-    const { tab, rest, query, suffix } = e.state as {
-      tab: tabName;
-      rest: string[];
-      query: YancyListQuery;
+    if (restoringHistory) {
+      restoringHistory = false;
+      return;
+    }
+    const state = e.state as {
+      tab?: tabName;
+      rest?: string[];
+      query?: YancyListQuery;
       suffix?: string;
-    };
-    showTab(tab, rest, query, suffix);
-    e.preventDefault();
-    e.stopPropagation();
+      yancyIndex?: number;
+    } | null;
+    const generation = ++navigationGeneration;
+    void (async () => {
+      const release = await acquireWebsiteNavigation();
+      if (generation !== navigationGeneration) {
+        release?.();
+        return;
+      }
+      if (!release) {
+        if (typeof state?.yancyIndex === "number" && state.yancyIndex !== historyIndex) {
+          restoringHistory = true;
+          history.go(historyIndex - state.yancyIndex);
+        } else {
+          history.pushState(currentHistoryState, "", currentHistoryUrl);
+        }
+        return;
+      }
+      if (!state || !state.rest || !state.query) {
+        release();
+        return;
+      }
+      historyIndex = state.yancyIndex ?? historyIndex;
+      currentHistoryState = state;
+      currentHistoryUrl = location.href;
+      showTab(state.tab || initialTab, state.rest, state.query, state.suffix);
+    })();
   });
 
   document.addEventListener("click", (e: PointerEvent) => {
@@ -149,15 +186,24 @@
     return stateHref;
   }
 
-  function navigateTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
+  async function navigateTab(tab: tabName, rest: string[], query: YancyListQuery, suffix = queryString(query)) {
     const stateHref = tabHref(tab, rest, query, suffix);
     if (tab === currentTab && stateHref === currentHref) {
+      return;
+    }
+    const generation = ++navigationGeneration;
+    const release = await acquireWebsiteNavigation();
+    if (!release) return;
+    if (generation !== navigationGeneration) {
+      release();
       return;
     }
     showTab(tab, rest, query, suffix);
 
     console.log("navigateTab", { tab, rest, query }, stateHref);
-    history.pushState({ tab, rest, query: { ...query }, suffix }, "", stateHref);
+    currentHistoryState = { tab, rest, query: { ...query }, suffix, yancyIndex: ++historyIndex };
+    history.pushState(currentHistoryState, "", stateHref);
+    currentHistoryUrl = location.href;
     document.title = rest.join("/") + " " + tab + " " + originalTitle;
   }
 
@@ -212,7 +258,9 @@
     currentWebsitePath = "/" + rest.join("/");
     const stateHref = tabHref(tab, rest, query, suffix);
     if (!window.location.toString().endsWith(stateHref)) {
-      history.replaceState({ tab, rest, query, suffix }, "", stateHref);
+      currentHistoryState = { tab, rest, query, suffix, yancyIndex: historyIndex };
+      history.replaceState(currentHistoryState, "", stateHref);
+      currentHistoryUrl = location.href;
     }
   }
 
@@ -314,6 +362,7 @@
             ? previewHref("/" + locationRest.join("/") + locationSuffix)
             : "/"}
           storage={base + "/storage"}
+          api={base + "/api/blocks"}
           onNavigate={websiteChanged}
           onPageNotFound={pageNotFound}
         ></ContentEditor>
