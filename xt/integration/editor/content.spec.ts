@@ -45,6 +45,39 @@ test.describe("inline content editor", () => {
       await editor.websiteTabPanel.getByText("index").click();
     });
 
+    test("shows the page title and focuses its editable areas", async ({ page }) => {
+      await page.route(/\/(?:multi)?$/, async (route) => {
+        const response = await route.fetch();
+        const title = new URL(route.request().url()).pathname === "/multi"
+          ? "Multi-block page"
+          : "Home page";
+        const body = (await response.text()).replace(
+          /<title>.*?<\/title>/,
+          `<title>${title}</title>`,
+        );
+        await route.fulfill({ response, body });
+      });
+
+      const editor = new EditorPage(page);
+      await editor.websiteTabPanel.getByText("multi-blocks").click();
+      const title = page.getByRole("button", { name: "Multi-block page" });
+      await expect(title).toBeVisible();
+      await title.click();
+      for (const name of ["hero", "left", "right"]) {
+        await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
+      }
+      await page.getByRole("menuitem", { name: "right", exact: true }).click();
+      await expect(
+        editor.websiteDocument.locator('y-block[name="right"] [contenteditable="true"]'),
+      ).toBeFocused();
+
+      await editor.websiteTabPanel.getByText("index", { exact: false }).click();
+      await expect(page.getByRole("button", { name: "Home page" })).toBeVisible();
+      await page.getByRole("button", { name: "Home page" }).click();
+      await expect(page.getByRole("menuitem", { name: "landing" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "right" })).toHaveCount(0);
+    });
+
     test("shows default block content", async ({ page }) => {
       const editor = new EditorPage(page);
       await expect(editor.websiteDocument.locator("body")).toContainText(

@@ -3,6 +3,7 @@ import {
   YancyCommandMessage,
   YancyEnableMessage,
   YancyUpdateMessage,
+  YancyAreaFocusMessage,
 } from "./types.js";
 import ContentField from "./content-field.svelte";
 import { mount } from "svelte";
@@ -118,6 +119,14 @@ function handleEvent(e: MessageEvent<YancyEditorMessage>) {
   if (e.data.name === "enable") {
     const enableEvent = e.data as YancyEnableMessage;
     enableEditing(e.data);
+  } else if (e.data.name === "focus_area") {
+    const { index } = e.data as YancyAreaFocusMessage;
+    const block = document.querySelectorAll("y-block")[index];
+    const editable = block?.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (editable) {
+      focusedBlock = block.getAttribute("name") ?? "";
+      editable.focus();
+    }
   } else if (e.data.name === "command" && focusedBlock) {
     // Fire command in editor
     const commandEvent = e.data as YancyCommandMessage;
@@ -174,6 +183,11 @@ window.addEventListener("message", (e: MessageEvent) => {
   Yancy.editorPort.postMessage({
     version: 0,
     name: isNotFound ? "not_found" : "ready",
+    title: document.title,
+    areas: Array.from(document.querySelectorAll("y-block"), (block, index) => ({
+      name: block.getAttribute("name") || "Unnamed area",
+      index,
+    })),
     location: window.location
       .toString()
       .replace(window.location.origin.toString(), ""),

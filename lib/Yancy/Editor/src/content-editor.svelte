@@ -4,8 +4,10 @@
     YancyInputMessage,
     YancyIframeMessage,
     YancyEditMessage,
+    YancyReadyMessage,
   } from "./types";
-  import { CheckIcon, LoaderPinwheelIcon } from "@lucide/svelte";
+  import { CheckIcon, ChevronDownIcon, LoaderPinwheelIcon } from "@lucide/svelte";
+  import { Menu, Portal } from "@skeletonlabs/skeleton-svelte";
 
   let {
     src = "/",
@@ -20,6 +22,8 @@
   } = $props();
   let channel = new MessageChannel();
   let saving: boolean = $state(false);
+  let pageTitle = $state("");
+  let areas: YancyReadyMessage["areas"] = $state([]);
   const saveBlock = async (msg: YancyInputMessage) => {
     console.log("saving block", msg);
     let method = "POST",
@@ -51,6 +55,9 @@
           version: e.data.version,
         });
       }
+      const ready = e.data as YancyReadyMessage;
+      pageTitle = ready.title || "Untitled page";
+      areas = ready.areas ?? [];
       console.debug("iframe reports location", e.data.location);
       onNavigate(e.data.location);
 
@@ -71,6 +78,9 @@
 
   const onload = (e: Event) => {
     console.debug("editor iframe loaded", e);
+    pageTitle = "";
+    areas = [];
+    channel.port1.close();
     channel = new MessageChannel();
     channel.port1.onmessage = onmessage;
     // Initialize the editor interface by sending the page a MessagePort to use.
@@ -84,6 +94,8 @@
 
   let iframe: HTMLIFrameElement;
   export function navigate(url: string) {
+    pageTitle = "";
+    areas = [];
     iframe.src = url;
   }
 </script>
@@ -91,11 +103,27 @@
 <div class="editor-view">
   <nav class="w-full flex justify-between p-1">
     <div>
-      &nbsp;
-      <!-- TODO:
-        <span>Route Name/Slug</span>
-        <span>Dropdown of block names, select to focus</span>
-      -->
+      {#if pageTitle}
+        <Menu>
+          <Menu.Trigger class="btn preset-tonal">
+            {pageTitle} <ChevronDownIcon class="size-4" />
+          </Menu.Trigger>
+          <Portal>
+            <Menu.Positioner>
+              <Menu.Content data-theme="cerberus">
+                {#each areas as area (area.index)}
+                  <Menu.Item
+                    value={String(area.index)}
+                    onclick={() => channel.port1.postMessage({ name: "focus_area", index: area.index })}
+                  >
+                    <Menu.ItemText>{area.name}</Menu.ItemText>
+                  </Menu.Item>
+                {/each}
+              </Menu.Content>
+            </Menu.Positioner>
+          </Portal>
+        </Menu>
+      {/if}
     </div>
     <div>
       &nbsp;

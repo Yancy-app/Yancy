@@ -38,6 +38,15 @@ export type YancyIframeMessage = {
   name: string;
   location: string;
 };
+export type YancyReadyMessage = YancyIframeMessage & {
+  name: "ready";
+  title: string;
+  areas: Array<{ name: string; index: number }>;
+};
+export type YancyAreaFocusMessage = {
+  name: "focus_area";
+  index: number;
+};
 export type YancyNotFoundMessage = YancyIframeMessage & {
   name: "not_found";
 };
