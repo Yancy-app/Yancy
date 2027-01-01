@@ -205,7 +205,7 @@ test.describe("inline content editor", () => {
       try {
         await page.reload();
         const editor = new EditorPage(page);
-        await expect(page.getByRole("button", { name: "Untitled page" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "Untitled page page outline" })).toBeVisible();
         await editor.websiteTabPanel.getByText("artist-page").click();
         await requested;
         await editor.websiteTabPanel.getByText("empty-page").click();
@@ -490,7 +490,7 @@ test.describe("inline content editor", () => {
 
       const editor = new EditorPage(page);
       await editor.websiteTabPanel.getByText("multi-blocks").click();
-      const title = page.getByRole("button", { name: "Multi-block page" });
+      const title = page.getByRole("button", { name: "Multi-block page page outline" });
       await expect(title).toBeVisible();
       await title.click();
       for (const name of ["hero", "left", "right"]) {
@@ -502,8 +502,8 @@ test.describe("inline content editor", () => {
       ).toBeFocused();
 
       await editor.websiteTabPanel.getByText("index", { exact: false }).click();
-      await expect(page.getByRole("button", { name: "Home page" })).toBeVisible();
-      await page.getByRole("button", { name: "Home page" }).click();
+      await expect(page.getByRole("button", { name: "Home page page outline" })).toBeVisible();
+      await page.getByRole("button", { name: "Home page page outline" }).click();
       await expect(page.getByRole("menuitem", { name: "landing" })).toBeVisible();
       await expect(page.getByRole("menuitem", { name: "right" })).toHaveCount(0);
     });

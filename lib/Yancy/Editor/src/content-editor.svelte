@@ -8,7 +8,7 @@
     YancyNavigationStateMessage,
     YancyNavigationBlockedMessage,
   } from "./types";
-  import { CheckIcon, ChevronDownIcon, LoaderPinwheelIcon } from "@lucide/svelte";
+  import { CheckIcon, ChevronDownIcon, ListTreeIcon, LoaderPinwheelIcon } from "@lucide/svelte";
   import { Combobox, Menu, Portal, useListCollection } from "@skeletonlabs/skeleton-svelte";
   import { untrack } from "svelte";
 
@@ -281,7 +281,8 @@
     <div>
       {#if pageTitle}
         <Menu>
-          <Menu.Trigger class="btn preset-tonal">
+          <Menu.Trigger class="btn preset-tonal" aria-label={`${pageTitle} page outline`}>
+            <ListTreeIcon class="size-4" aria-hidden="true" />
             {pageTitle} <ChevronDownIcon class="size-4" />
           </Menu.Trigger>
           <Portal>

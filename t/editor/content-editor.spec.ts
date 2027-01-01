@@ -14,6 +14,17 @@ async function openEditor() {
   await fireEvent.load(iframe);
   return { component, port, rerender };
 }
+test("identifies the page outline menu", async () => {
+  const { port } = await openEditor();
+  try {
+    port.postMessage({ name: "ready", title: "Home", location: "/", areas: [] });
+    const button = await screen.findByRole("button", { name: "Home page outline" });
+    expect(button.querySelector("svg.lucide-list-tree")).toHaveAttribute("aria-hidden", "true");
+  } finally {
+    port.close();
+  }
+});
+
 test("shows the selected preview item", async () => {
   const onSelectItem = vi.fn();
   const { rerender } = render(ContentEditor, {
