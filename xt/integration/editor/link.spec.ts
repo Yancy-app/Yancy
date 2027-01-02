@@ -141,7 +141,9 @@ test.describe("content editor link toolbar", () => {
       await route.continue();
     });
     try {
-      await frame.locator('y-block[name="landing"] p').first().click();
+      // The fixed toolbar overlays the top of the page while the editor is
+      // focused, so click a paragraph below it to place the caret.
+      await frame.locator('y-block[name="landing"] p').last().click();
       await page.keyboard.type("x");
       await saveStarted;
       await link.click();

@@ -4,3 +4,11 @@
 @import "@skeletonlabs/skeleton";
 @import "@skeletonlabs/skeleton-svelte";
 @import "@skeletonlabs/skeleton/themes/cerberus";
+
+/* Isolate the toolbar host from the site's inherited styles. */
+:host {
+  all: initial;
+  display: block;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #111;
+}

@@ -634,6 +634,42 @@ test.describe("inline content editor", () => {
         await editor.websiteTabPanel.getByText("index").click();
       });
 
+      test("isolates the toolbar and its menu from site styles", async ({ page }) => {
+        const editor = new EditorPage(page);
+        const paragraph = editor.websiteDocument.locator('y-block[name="landing"] .tiptap p').first();
+        await paragraph.click();
+        await paragraph.evaluate((element) => {
+          const style = document.createElement("style");
+          style.textContent = 'button, [role="menuitemradio"] { color: rgb(255, 0, 0) !important; } .tiptap p { color: rgb(0, 128, 0) !important; }';
+          element.ownerDocument.body.append(style);
+        });
+        await expect(paragraph).toHaveCSS("color", "rgb(0, 128, 0)");
+        await expect(editor.textStyleButton).not.toHaveCSS("color", "rgb(255, 0, 0)");
+        // The toolbar styles come from a linked stylesheet, not an inline <style>.
+        // Wait for that stylesheet to load before checking styles, since a linked
+        // stylesheet that is still loading would apply after the test interacts.
+        const shadowLink = () => paragraph.evaluate((element) => {
+          const host = Array.from(element.ownerDocument.querySelectorAll("*"))
+            .find((candidate) => candidate.shadowRoot?.querySelector('[role="toolbar"]'));
+          const link = host?.shadowRoot?.querySelector('link[rel="stylesheet"]') as HTMLLinkElement | null;
+          return {
+            loaded: !!link?.sheet,
+            links: host?.shadowRoot?.querySelectorAll('link[rel="stylesheet"]').length,
+            styles: host?.shadowRoot?.querySelectorAll("style").length,
+          };
+        });
+        await expect.poll(shadowLink).toMatchObject({ loaded: true });
+        expect(await shadowLink()).toMatchObject({ links: 1, styles: 0 });
+        await editor.textStyleButton.click();
+        const heading = editor.websiteDocument.getByRole("menuitemradio", { name: "Heading 1" });
+        await expect(heading).toBeVisible();
+        await expect(heading).not.toHaveCSS("color", "rgb(255, 0, 0)");
+        // The shadow menu receives keyboard focus, so getRootNode works.
+        await expect(editor.websiteDocument.getByRole("menu")).toBeFocused();
+        await heading.click();
+        await expect(editor.textStyleButton).toHaveText("Heading 1");
+      });
+
       test("clicking in content document updates text toolbar", async ({
         page,
       }) => {

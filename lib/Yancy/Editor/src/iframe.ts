@@ -9,7 +9,9 @@ import {
 } from "./types.js";
 import ContentField from "./content-field.svelte";
 import { mount } from "svelte";
-import "./iframe.css";
+// The built stylesheet is emitted next to this module and served from /editor/.
+// The shadow root loads it with a <link> instead of an inline <style> for CSP.
+import toolbarStylesUrl from "./iframe.css?url";
 
 const isNotFound = document.documentElement.dataset.yancyNotFound === "1";
 const Yancy = (window.Yancy ??= {});
@@ -39,6 +41,20 @@ type YancyEditorMessage = {
  */
 let blockEditors: Map<string, Editor> = new Map();
 const mountedBlocks = new Map<HTMLElement, { setContent: (content: string) => void }>();
+let toolbarTarget: HTMLElement | undefined;
+
+function getToolbarTarget(): HTMLElement {
+  if (toolbarTarget) return toolbarTarget;
+  const host = document.createElement("div");
+  const root = host.attachShadow({ mode: "open" });
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = toolbarStylesUrl;
+  toolbarTarget = document.createElement("div");
+  root.append(link, toolbarTarget);
+  document.body.append(host);
+  return toolbarTarget;
+}
 
 let revision = 0;
 let locallyDirty = false;
@@ -71,9 +87,10 @@ function navigationBlocked(event: Event) {
 window.addEventListener("click", (event) => {
   if (!locallyDirty || event.defaultPrevented || event.button !== 0 ||
       event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  const target = event.target;
-  const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
-  const link = element?.closest("a[href], area[href]");
+  const link = event.composedPath().find(
+    (target): target is HTMLAnchorElement | HTMLAreaElement =>
+      (target instanceof HTMLAnchorElement || target instanceof HTMLAreaElement) && target.hasAttribute("href"),
+  );
   if (!link || link.hasAttribute("download") || !navigatesThisFrame(link.getAttribute("target"))) return;
   navigationBlocked(event);
 }, { capture: true });
@@ -120,6 +137,7 @@ function startEditor(block: HTMLElement, opts: YancyEnableMessage) {
     props: {
       value: content,
       detachToolbar: true,
+      toolbarTarget: getToolbarTarget(),
       storage: opts.storage,
       oninput(newContent) {
         const blockId = block.getAttribute("block_id");

@@ -8,6 +8,10 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte(), svelteTesting()],
   clearScreen: false,
   appType: "custom",
+  // The editor assets are served under /editor/ (see Yancy::Plugin::Editor).
+  // A matching base makes ?url asset references (like the toolbar stylesheet)
+  // resolve to /editor/... instead of the site root.
+  base: "/editor/",
   define: {
     process: {
       env: {

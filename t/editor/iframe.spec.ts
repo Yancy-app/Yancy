@@ -90,6 +90,13 @@ test("iframe tracks revisions, correlates block IDs, and guards navigation", asy
   const click = (options: MouseEventInit = {}) => new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...options });
   expect(dispatchNavigation(link, click())).toBe(true);
   expect(posted.at(-1)).toEqual({ name: "navigation_blocked" });
+  const shadowHost = document.createElement("div");
+  const shadow = shadowHost.attachShadow({ mode: "open" });
+  shadow.innerHTML = '<a href="/next"><span>Follow link</span></a>';
+  document.body.append(shadowHost);
+  expect(dispatchNavigation(shadow.querySelector("span")!, click({ composed: true }))).toBe(true);
+  expect(posted.at(-1)).toEqual({ name: "navigation_blocked" });
+  shadowHost.remove();
   expect(dispatchNavigation(link, click({ ctrlKey: true }))).toBe(false);
   expect(dispatchNavigation(link, click({ metaKey: true }))).toBe(false);
   expect(dispatchNavigation(link, click({ button: 1 }))).toBe(false);

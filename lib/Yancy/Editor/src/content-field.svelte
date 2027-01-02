@@ -45,6 +45,7 @@
     value: string;
     id: string;
     detachToolbar?: boolean;
+    toolbarTarget?: HTMLElement;
     name: string;
     label: string;
     storage?: string;
@@ -57,6 +58,7 @@
     value,
     id,
     detachToolbar = false,
+    toolbarTarget,
     name,
     label,
     storage,
@@ -267,8 +269,11 @@
     linkFollowHref = linkHref;
   }
 
+  const getToolbarRoot = () => toolbarTarget?.getRootNode() ?? document;
+
   const linkPopover = usePopover({
     id: uid,
+    getRootNode: getToolbarRoot,
     positioning: {
       placement: "bottom-start",
       getAnchorElement() {
@@ -349,7 +354,7 @@
 </script>
 
 <div style="position: relative" data-theme="cerberus">
-  <Portal disabled={!detachToolbar}>
+  <Portal disabled={!detachToolbar} target={toolbarTarget}>
     <div
       role="toolbar"
       tabindex="0"
@@ -364,6 +369,7 @@
     >
       <!-- Insert menu -->
       <Menu
+        getRootNode={getToolbarRoot}
         onOpenChange={(details) => {
           menuOpen = details.open;
         }}
@@ -377,7 +383,7 @@
             >
           {/snippet}
         </Menu.Trigger>
-        <Portal>
+        <Portal target={toolbarTarget}>
           <Menu.Positioner>
             <Menu.Content data-theme="cerberus">
               {#each insertNodes as item (item)}
@@ -413,6 +419,7 @@
 
       <!-- Text style menu -->
       <Menu
+        getRootNode={getToolbarRoot}
         onOpenChange={(details) => {
           menuOpen = details.open;
         }}
@@ -428,7 +435,7 @@
             >
           {/snippet}
         </Menu.Trigger>
-        <Portal>
+        <Portal target={toolbarTarget}>
           <Menu.Positioner>
             <Menu.Content data-theme="cerberus">
               {#each textStyles as item (item)}
@@ -490,7 +497,7 @@
             ><LinkIcon /></Popover.Trigger
           >
         </span>
-        <Portal>
+        <Portal target={toolbarTarget}>
           <Popover.Positioner data-theme="cerberus">
             <Popover.Content
               class="card max-w-md p-4 bg-surface-100-900 shadow-xl"
@@ -592,6 +599,7 @@
 
       <!-- Image menu -->
       <Menu
+        getRootNode={getToolbarRoot}
         onOpenChange={(details) => {
           menuOpen = details.open;
         }}
@@ -605,12 +613,13 @@
             >
           {/snippet}
         </Menu.Trigger>
-        <Portal>
+        <Portal target={toolbarTarget}>
           <Menu.Positioner>
             <Menu.Content data-theme="cerberus">
               <Menu.Item value="upload">
                 <FileUpload
                   class="btn btn-preset-tonal"
+                  getRootNode={getToolbarRoot}
                   disabled={!storage}
                   onFileAccept={uploadImage}
                 >
