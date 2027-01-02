@@ -65,6 +65,13 @@ test.describe("inline content editor", () => {
       await expect(editor.websiteFrame).toHaveAttribute("src", "/multi");
     });
 
+    test("names the New Page dialog and its close button", async ({ page }) => {
+      await page.getByRole("button", { name: "New Page" }).click();
+      const dialog = page.getByRole("dialog", { name: "Edit Page" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
+    });
+
     test("uses the first schema item for route placeholders", async ({ page }) => {
       await mockArtists(page);
       const editor = new EditorPage(page);

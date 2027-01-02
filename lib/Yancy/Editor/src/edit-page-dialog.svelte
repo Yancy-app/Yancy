@@ -30,13 +30,17 @@
       class="fixed inset-0 z-50 flex justify-center items-center p-4"
     >
       <Dialog.Content
+        aria-labelledby="edit-page-heading"
         class="card bg-surface-100-900 w-full max-w-xl p-4 space-y-4 shadow-xl"
       >
         <header class="flex justify-between items-center">
           <Dialog.Title id="edit-page-heading" class="text-lg font-bold"
             >Edit Page</Dialog.Title
           >
-          <Dialog.CloseTrigger class="btn-icon hover:preset-tonal">
+          <Dialog.CloseTrigger
+            aria-label="Close"
+            class="btn-icon hover:preset-tonal"
+          >
             <XIcon class="size-4" />
           </Dialog.CloseTrigger>
         </header>
