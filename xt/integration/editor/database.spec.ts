@@ -213,6 +213,9 @@ test.describe("database editor", () => {
       const form = editor.itemEditForm;
       await expect(page).toHaveURL(/\/yancy\/database\/situs\/new$/);
       await expect(form).toBeVisible();
+      const dialog = page.getByRole("dialog", { name: "Edit Item" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog).not.toHaveCSS("opacity", "0");
       await expect(form.getByRole("button", { name: "Save" })).toBeVisible();
       await expect(form.getByRole("button", { name: "Cancel" })).toBeVisible();
       await page.goBack();

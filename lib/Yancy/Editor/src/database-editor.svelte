@@ -215,13 +215,13 @@
         onFocusOutside={cancelDialog}
       >
         <Portal>
-          <Dialog.Backdrop class="fixed inset-0 bg-surface-100-900/75" />
+          <Dialog.Backdrop class="fixed inset-0 z-50 bg-surface-100-900/75" />
           <Dialog.Positioner
-            class="fixed inset-0 flex justify-center items-center"
+            class="fixed inset-0 z-50 flex justify-center items-center"
           >
             <Dialog.Content
-              style="--dialog-translate: 0 0"
-              class="dialog preset-filled-surface-100-900 animate-dialog card w-contents min-w-2xl h-screen max-h-screen overflow-y-auto bg-surface-100-900 p-4 space-y-2 shadow-xl flex flex-col"
+              aria-labelledby="edit-item-heading"
+              class="card w-full max-w-2xl h-screen max-h-screen overflow-y-auto bg-surface-100-900 p-4 space-y-2 shadow-xl flex flex-col"
             >
               <header>
                 <Dialog.Title id="edit-item-heading" class="text-2xl font-bold"
