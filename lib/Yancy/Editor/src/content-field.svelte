@@ -353,14 +353,14 @@
   }
 </script>
 
-<div style="position: relative" data-theme="cerberus">
+<div style="position: relative">
   <Portal disabled={!detachToolbar} target={toolbarTarget}>
     <div
       role="toolbar"
       tabindex="0"
-      data-theme="cerberus"
-      class="top-0 left-0 right-0 bg-surface-100-900 flex flex-row justify-start items-center content-stretch gap-1"
+      class="editor-toolbar top-0 left-0 right-0 flex flex-row justify-start items-center content-stretch gap-1 px-1"
       class:fixed={detachToolbar}
+      class:shadow-md={detachToolbar}
       class:hidden={detachToolbar && !showToolbar}
       onmouseover={() => (onToolbar = true)}
       onfocus={() => (onToolbar = true)}
@@ -385,7 +385,7 @@
         </Menu.Trigger>
         <Portal target={toolbarTarget}>
           <Menu.Positioner>
-            <Menu.Content data-theme="cerberus">
+            <Menu.Content>
               {#each insertNodes as item (item)}
                 <Menu.Item value={item.value} onclick={() => item.apply()}>
                   <Menu.ItemText>{item.label}</Menu.ItemText>
@@ -437,7 +437,7 @@
         </Menu.Trigger>
         <Portal target={toolbarTarget}>
           <Menu.Positioner>
-            <Menu.Content data-theme="cerberus">
+            <Menu.Content>
               {#each textStyles as item (item)}
                 <Menu.OptionItem
                   type="radio"
@@ -498,7 +498,7 @@
           >
         </span>
         <Portal target={toolbarTarget}>
-          <Popover.Positioner data-theme="cerberus">
+          <Popover.Positioner>
             <Popover.Content
               class="card max-w-md p-4 bg-surface-100-900 shadow-xl"
             >
@@ -615,7 +615,7 @@
         </Menu.Trigger>
         <Portal target={toolbarTarget}>
           <Menu.Positioner>
-            <Menu.Content data-theme="cerberus">
+            <Menu.Content>
               <Menu.Item value="upload">
                 <FileUpload
                   class="btn btn-preset-tonal"

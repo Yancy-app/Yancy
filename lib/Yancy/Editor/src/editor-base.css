@@ -1,0 +1,15 @@
+/*
+ * The single source for the editor's styling stack.
+ *
+ * Both editor CSS entry points (app.css and iframe.css) import this file, so
+ * the Skeleton theme is chosen in exactly one place. The in-iframe toolbar
+ * lives in a Shadow DOM, so it needs its own copy of this stack.
+ */
+@import "tailwindcss";
+@plugin '@tailwindcss/forms';
+
+@import "@skeletonlabs/skeleton";
+@import "@skeletonlabs/skeleton-svelte";
+@import "@skeletonlabs/skeleton/themes/cerberus";
+
+@import "./editor-toolbar.css";

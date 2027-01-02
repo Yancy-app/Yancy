@@ -179,7 +179,12 @@
       onNavigate(e.data.location);
 
       console.debug("telling iframe to enable editing");
-      channel.port1.postMessage({ version: 0, name: "enable", storage });
+      channel.port1.postMessage({
+        version: 0,
+        name: "enable",
+        storage,
+        theme: document.documentElement.dataset.theme,
+      });
     } else if (e.data.name === "not_found") {
       onPageNotFound(e.data.location);
     } else if (e.data.name === "input") {
@@ -278,7 +283,7 @@
 <svelte:window onbeforeunload={beforeUnload} />
 
 <div class="editor-view">
-  <nav class="w-full flex justify-between p-1">
+  <nav class="editor-toolbar w-full flex items-center justify-between gap-2 p-1">
     <div>
       {#if pageTitle}
         <Menu>
@@ -288,7 +293,7 @@
           </Menu.Trigger>
           <Portal>
             <Menu.Positioner>
-              <Menu.Content data-theme="cerberus">
+              <Menu.Content>
                 {#each areas as area (area.index)}
                   <Menu.Item
                     value={String(area.index)}
@@ -394,5 +399,8 @@
     box-sizing: border-box;
     flex: 1 1 auto;
     width: 100%;
+    /* Frame the edited page so the site cannot blend into the editor chrome. */
+    border-inline: 1px solid var(--color-surface-500);
+    border-bottom: 1px solid var(--color-surface-500);
   }
 </style>

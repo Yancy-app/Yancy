@@ -176,6 +176,12 @@ function handleBodyClick(e: PointerEvent) {
 }
 
 function enableEditing(opts: YancyEnableMessage) {
+  // The shadow root does not get the editor page's theme, and the shadow
+  // stylesheet cannot reach its host. Put the theme on the toolbar's Portal
+  // target, so the toolbar and every menu and popover inherit it. The editor
+  // page sends its own theme, so the iframe always matches the running editor.
+  if (opts.theme) getToolbarTarget().setAttribute("data-theme", opts.theme);
+
   // Set up all the necessary Tiptap instances
   for (const block of document.querySelectorAll("y-block")) {
     if (!(block instanceof HTMLElement)) {

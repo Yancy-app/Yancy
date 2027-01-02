@@ -1,0 +1,16 @@
+/*
+ * Shared chrome for the editor toolbars.
+ *
+ * The outer editor navigation (app.css) and the in-iframe content toolbar
+ * (iframe.css) both import this file, so the two bars always share one
+ * surface and border. The in-iframe toolbar lives in a Shadow DOM, so it
+ * cannot inherit the editor app's styles and needs its own copy.
+ *
+ * The theme itself is set on <html> for the editor document. The editor page
+ * sends that same theme to the iframe, which puts it on the toolbar's Portal
+ * target for the in-iframe toolbar.
+ */
+.editor-toolbar {
+  background-color: light-dark(var(--color-surface-100), var(--color-surface-900));
+  border-bottom: 1px solid var(--color-surface-500);
+}

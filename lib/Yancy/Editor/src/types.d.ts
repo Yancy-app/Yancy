@@ -85,6 +85,8 @@ export type YancyEditMessage = YancyIframeMessage & {
 export type YancyEnableMessage = YancyIframeMessage & {
   name: "enable";
   storage: string;
+  /** The Skeleton theme of the editor page, so the iframe toolbar matches. */
+  theme?: string;
 };
 export type YancyNode = [string, { [key: string]: any }?];
 export type YancyFocusMessage = YancyIframeMessage & {

@@ -1,9 +1,4 @@
-@import "tailwindcss";
-@plugin '@tailwindcss/forms';
-
-@import "@skeletonlabs/skeleton";
-@import "@skeletonlabs/skeleton-svelte";
-@import "@skeletonlabs/skeleton/themes/cerberus";
+@import "./editor-base.css";
 
 /**
  * Base styles so we can use semantic markup and just have what I expect.

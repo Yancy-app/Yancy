@@ -670,6 +670,20 @@ test.describe("inline content editor", () => {
         await expect(editor.textStyleButton).toHaveText("Heading 1");
       });
 
+      test("matches the toolbar theme to the editor page", async ({ page }) => {
+        const editor = new EditorPage(page);
+        const paragraph = editor.websiteDocument.locator('y-block[name="landing"] .tiptap p').first();
+        await paragraph.click();
+        const editorTheme = await page.evaluate(() => document.documentElement.dataset.theme);
+        const toolbarTheme = await paragraph.evaluate((element) => {
+          const host = Array.from(element.ownerDocument.querySelectorAll("*"))
+            .find((candidate) => candidate.shadowRoot?.querySelector('[role="toolbar"]'));
+          return host?.shadowRoot?.querySelector("[data-theme]")?.getAttribute("data-theme") ?? null;
+        });
+        expect(editorTheme).toBe("cerberus");
+        expect(toolbarTheme).toBe(editorTheme);
+      });
+
       test("clicking in content document updates text toolbar", async ({
         page,
       }) => {

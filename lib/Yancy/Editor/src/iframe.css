@@ -1,9 +1,4 @@
-@import "tailwindcss";
-@plugin '@tailwindcss/forms';
-
-@import "@skeletonlabs/skeleton";
-@import "@skeletonlabs/skeleton-svelte";
-@import "@skeletonlabs/skeleton/themes/cerberus";
+@import "./editor-base.css";
 
 /* Isolate the toolbar host from the site's inherited styles. */
 :host {

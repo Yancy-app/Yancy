@@ -39,8 +39,12 @@ test("iframe tracks revisions, correlates block IDs, and guards navigation", asy
     origin: window.location.origin,
     ports: [port as unknown as MessagePort],
   }));
-  send({ name: "enable", storage: "" });
+  send({ name: "enable", storage: "", theme: "cerberus" });
   expect(editors.size).toBe(4);
+  // The toolbar's Portal target carries the theme sent by the editor page,
+  // so the shadow toolbar matches the running editor.
+  const toolbarHost = Array.from(document.body.children).find((el) => el.shadowRoot);
+  expect(toolbarHost?.shadowRoot?.querySelector('[data-theme="cerberus"]')).not.toBeNull();
   send({ name: "can_navigate", requestId: 1 });
   expect(posted.at(-1)).toEqual({ name: "navigation_state", requestId: 1, dirty: false });
   expect(document.body.inert).toBe(true);
